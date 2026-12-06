@@ -1,1 +1,1 @@
-Trigger build workflow for the SS.COM vacancy monitor source.
+Build after adding SS.COM vehicle monitoring and employer detail checks.
