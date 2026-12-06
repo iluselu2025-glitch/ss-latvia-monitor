@@ -27,6 +27,9 @@ public class MainActivity extends Activity {
         title.setText("SS Latvia Monitor");
         title.setTextSize(25); title.setGravity(Gravity.CENTER);
         page.addView(title);
+        Button prominentTest = new Button(this); prominentTest.setText("ТЕСТ TELEGRAM — НАЖМИ СЮДА");
+        prominentTest.setTextSize(16); prominentTest.setOnClickListener(v -> testTelegram());
+        page.addView(prominentTest);
         TextView info = new TextView(this);
         info.setText("\nПоиск автомобилей на SS.COM и вакансий на SS.COM и CV.lv\n\nРасписание проверок:\n07:00–19:00 — каждые 10 минут\n19:00–23:00 — каждые 2 часа\n23:00–07:00 — каждые 4 часа\n");
         info.setTextSize(16); page.addView(info);
