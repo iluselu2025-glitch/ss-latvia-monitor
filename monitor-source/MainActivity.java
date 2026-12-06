@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
                     String line; while ((line = br.readLine()) != null) response.append(line);
                 }
                 String json = response.toString();
-                result = status >= 200 && status < 300 && json.contains("\\"ok\\":true")
+                result = status >= 200 && status < 300 && json.contains("\"ok\":true")
                     ? "УСПЕХ: тестовое сообщение отправлено в Telegram."
                     : "ОШИБКА Telegram (HTTP " + status + "). Проверь Token и Chat ID.";
             } catch (Exception e) {
