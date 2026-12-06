@@ -25,8 +25,8 @@ jobs:
           s, n = re.subn(r"(?m)^\s*applicationId\s+['\"][^'\"]+['\"]", "        applicationId 'lv.ssmonitor.monitor7'", s, count=1)
           if n != 1:
               raise SystemExit("Could not set a unique applicationId")
-          s = re.sub(r"(?m)^(\s*versionCode\s+)\\d+", r"\\g<1>7", s, count=1)
-          s = re.sub(r"(?m)^(\s*versionName\s+)['\"][^'\"]+['\"]", r"\\g<1>'7.0'", s, count=1)
+          s = re.sub(r"(?m)^(\s*versionCode\s+)\d+", r"\g<1>7", s, count=1)
+          s = re.sub(r"(?m)^(\s*versionName\s+)['\"][^'\"]+['\"]", r"\g<1>'7.0'", s, count=1)
           p.write_text(s)
           m = Path("app/src/main/AndroidManifest.xml")
           s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 7.0"')
