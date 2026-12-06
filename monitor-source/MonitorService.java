@@ -160,30 +160,35 @@ public class MonitorService extends Service {
         String token = p.getString("token", "").trim();
         String chatId = p.getString("chat_id", "").trim();
         if (token.isEmpty() || chatId.isEmpty()) return;
-        String html = getPage(CV_JOBS_URL);
-        if (html.isEmpty()) return;
         Pattern vacancy = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/vacancy/[0-9]+/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
-        Matcher m = vacancy.matcher(html);
         int sent = 0;
-        while (m.find() && sent < 40) {
-            String href = m.group(1);
-            String title = clean(m.group(2));
-            if (title.isEmpty()) continue;
-            Matcher companyPart = Pattern.compile("/vacancy/[0-9]+/([^/?#]+)/").matcher(href);
-            if (!companyPart.find()) continue;
-            String companySlug = companyPart.group(1).replace('-', ' ');
-            if (isRecruitmentAgency(companySlug)) continue;
-            String url = href.startsWith("http") ? href : "https://www.cv.lv" + (href.startsWith("/") ? "" : "/") + href;
-            String key = "cv_job_" + Integer.toHexString(url.hashCode());
-            if (p.getBoolean(key, false)) continue;
-            String detail = getPage(url);
-            if (detail.isEmpty()) continue;
-            String detailText = clean(detail);
-            if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
-            if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText)) continue;
-            if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\n" + title + "\nКомпания: " + companySlug + "\n" + url)) {
-                p.edit().putBoolean(key, true).apply();
-                sent++;
+        int checked = 0;
+        for (int offset = 0; offset <= 40 && checked < 40; offset += 20) {
+            String listUrl = CV_JOBS_URL + (offset == 0 ? "" : "?offset=" + offset);
+            String html = getPage(listUrl);
+            if (html.isEmpty()) continue;
+            Matcher m = vacancy.matcher(html);
+            while (m.find() && sent < 40 && checked < 40) {
+                String href = m.group(1);
+                String title = clean(m.group(2));
+                if (title.isEmpty()) continue;
+                Matcher companyPart = Pattern.compile("/vacancy/[0-9]+/([^/?#]+)/").matcher(href);
+                if (!companyPart.find()) continue;
+                String companySlug = companyPart.group(1).replace('-', ' ');
+                if (isRecruitmentAgency(companySlug)) continue;
+                String url = href.startsWith("http") ? href : "https://www.cv.lv" + (href.startsWith("/") ? "" : "/") + href;
+                String key = "cv_job_" + Integer.toHexString(url.hashCode());
+                if (p.getBoolean(key, false)) continue;
+                String detail = getPage(url);
+                checked++;
+                if (detail.isEmpty()) continue;
+                String detailText = clean(detail);
+                if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
+                if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText)) continue;
+                if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\\n" + title + "\\nКомпания: " + companySlug + "\\n" + url)) {
+                    p.edit().putBoolean(key, true).apply();
+                    sent++;
+                }
             }
         }
         p.edit().putLong("last_cv_jobs_scan", System.currentTimeMillis()).apply();
