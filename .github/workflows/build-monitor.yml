@@ -32,6 +32,62 @@ jobs:
           s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 8.0"')
           m.write_text(s)
           PY
+      - name: Create a custom monitor launcher icon
+        working-directory: project/SSLatviaMonitor
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          from PIL import Image, ImageDraw
+          res = Path("app/src/main/res")
+          (res / "drawable").mkdir(parents=True, exist_ok=True)
+          (res / "drawable/ic_launcher_foreground.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#00000000" android:strokeColor="#39C6B0" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M25,27 L83,27 Q88,27 88,32 L88,69 Q88,74 83,74 L25,74 Q20,74 20,69 L20,32 Q20,27 25,27 Z"/>
+              <path android:fillColor="#39C6B0" android:pathData="M48,75 L60,75 L60,84 L48,84 Z M38,85 L70,85 L70,90 L38,90 Z"/>
+              <path android:fillColor="#39C6B0" android:pathData="M32,38 L76,38 L76,63 L32,63 Z"/>
+              <path android:fillColor="#101820" android:pathData="M36,42 L72,42 L72,59 L36,59 Z"/>
+              <path android:fillColor="#39C6B0" android:pathData="M78,18 A6,6 0,1 0,90 18 A6,6 0,1 0,78 18"/>
+          </vector>""")
+          for name in ("ic_launcher", "ic_launcher_round"):
+              folder = res / "mipmap-anydpi-v26"
+              folder.mkdir(parents=True, exist_ok=True)
+              (folder / f"{name}.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+                  <background android:drawable="@color/launcher_icon_bg"/>
+                  <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+              </adaptive-icon>""")
+              for density, size in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
+                  out = res / f"mipmap-{density}"
+                  out.mkdir(parents=True, exist_ok=True)
+                  im = Image.new("RGB", (size,size), "#101820")
+                  d = ImageDraw.Draw(im)
+                  s = size / 108
+                  def box(coords, radius, fill=None, outline=None, width=1):
+                      coords = tuple(round(v*s) for v in coords)
+                      d.rounded_rectangle(coords, radius=round(radius*s), fill=fill, outline=outline, width=max(1,round(width*s)))
+                  box((20,27,88,74),5,outline="#39C6B0",width=5)
+                  box((32,38,76,63),2,fill="#39C6B0")
+                  box((36,42,72,59),1,fill="#101820")
+                  box((48,75,60,84),1,fill="#39C6B0")
+                  box((38,85,70,90),2,fill="#39C6B0")
+                  r=round(6*s); cx=round(84*s); cy=round(18*s)
+                  d.ellipse((cx-r,cy-r,cx+r,cy+r),fill="#39C6B0")
+                  im.save(out / f"{name}.png")
+          colors = res / "values"
+          colors.mkdir(parents=True, exist_ok=True)
+          (colors / "launcher_icon.xml").write_text('<resources><color name="launcher_icon_bg">#101820</color></resources>')
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          if 'android:icon=' in m:
+              m = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', m, count=1)
+          else:
+              m = m.replace('<application', '<application android:icon="@mipmap/ic_launcher"', 1)
+          if 'android:roundIcon=' in m:
+              m = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', m, count=1)
+          else:
+              m = m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
+          manifest.write_text(m)
+          PY
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
