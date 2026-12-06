@@ -19,18 +19,17 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/build.gradle")
           s = p.read_text()
-          s = s.replace("applicationId 'lv.ssmonitor.app'", "applicationId 'lv.ssmonitor.monitor7'")
-          s = s.replace("versionCode 2", "versionCode 7")
-          s = s.replace("versionCode 3", "versionCode 5")
-          s = s.replace("versionCode 4", "versionCode 5")
-          s = s.replace("versionName '0.1'", "versionName '7.0'")
-          s = s.replace("versionName '4.0'", "versionName '5.0'")
+          s, n = re.subn(r"(?m)^\\s*applicationId\\s+['\"][^'\"]+['\"]", "        applicationId 'lv.ssmonitor.monitor7'", s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set a unique applicationId")
+          s = re.sub(r"(?m)^(\\s*versionCode\\s+)\\d+", r"\\g<1>7", s, count=1)
+          s = re.sub(r"(?m)^(\\s*versionName\\s+)['\"][^'\"]+['\"]", r"\\g<1>'7.0'", s, count=1)
           p.write_text(s)
           m = Path("app/src/main/AndroidManifest.xml")
           s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 7.0"')
-          s = s.replace('android:label="SS Latvia Monitor — новая версия"', 'android:label="SS Latvia Monitor — версия 5.0"')
           m.write_text(s)
           PY
       - uses: actions/setup-java@v5
