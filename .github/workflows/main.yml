@@ -2,40 +2,33 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
-  inspect:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Extract project sources
-        run: unzip -o SSLatviaMonitor_cloud_build_stage1.zip -d extracted
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-source-inspection
-          path: extracted/SSLatviaMonitor/app/src/main
-
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Unzip project
         run: unzip -o SSLatviaMonitor_cloud_build_stage1.zip -d project
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Build APK
         working-directory: project/SSLatviaMonitor
         run: gradle assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
