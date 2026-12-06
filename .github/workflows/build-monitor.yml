@@ -14,6 +14,20 @@ jobs:
         run: |
           cp monitor-source/MainActivity.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MainActivity.java
           cp monitor-source/MonitorService.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MonitorService.java
+      - name: Give the new app a separate Android identity
+        working-directory: project/SSLatviaMonitor
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle")
+          s = p.read_text()
+          s = s.replace("applicationId 'lv.ssmonitor.app'", "applicationId 'lv.ssmonitor.monitor'")
+          s = s.replace("versionCode 1", "versionCode 2")
+          p.write_text(s)
+          m = Path("app/src/main/AndroidManifest.xml")
+          s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — новая версия"')
+          m.write_text(s)
+          PY
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
