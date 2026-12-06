@@ -14,7 +14,7 @@ jobs:
         run: |
           cp monitor-source/MainActivity.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MainActivity.java
           cp monitor-source/MonitorService.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MonitorService.java
-      - name: Give the new app a separate Android identity
+      - name: Set a new package identity and app version
         working-directory: project/SSLatviaMonitor
         run: |
           python3 - <<'PY'
@@ -22,54 +22,51 @@ jobs:
           import re
           p = Path("app/build.gradle")
           s = p.read_text()
-          s, n = re.subn(r"(?m)^\s*applicationId\s+['\"][^'\"]+['\"]", "        applicationId 'lv.ssmonitor.monitor8'", s, count=1)
+          s, n = re.subn(r"(?m)^\s*applicationId\s+['\"][^'\"]+['\"]", "        applicationId 'lv.ssmonitor.monitor9'", s, count=1)
           if n != 1:
-              raise SystemExit("Could not set a unique applicationId")
-          s = re.sub(r"(?m)^(\s*versionCode\s+)\d+", r"\g<1>7", s, count=1)
-          s = re.sub(r"(?m)^(\s*versionName\s+)['\"][^'\"]+['\"]", r"\g<1>'8.0'", s, count=1)
+              raise SystemExit("Could not set applicationId")
+          s, n = re.subn(r"(?m)^(\s*versionCode\s+)\d+", r"\g<1>1", s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set versionCode")
+          s, n = re.subn(r"(?m)^(\s*versionName\s+)['\"][^'\"]+['\"]", r"\g<1>'8.1'", s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set versionName")
+          s += """
+          
+          // Stable release signing: the keystore and passwords come from GitHub Actions secrets.
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("ssmonitor-release.jks")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          """
           p.write_text(s)
           m = Path("app/src/main/AndroidManifest.xml")
-          s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 8.0"')
-          m.write_text(s)
+          manifest = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 8.1"')
+          m.write_text(manifest)
           PY
-      - name: Create a custom monitor launcher icon
+      - name: Configure permanent signing key
         working-directory: project/SSLatviaMonitor
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          res = Path("app/src/main/res")
-          (res / "drawable").mkdir(parents=True, exist_ok=True)
-          (res / "drawable/ic_launcher_foreground.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#00000000" android:strokeColor="#39C6B0" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M25,27 L83,27 Q88,27 88,32 L88,69 Q88,74 83,74 L25,74 Q20,74 20,69 L20,32 Q20,27 25,27 Z"/>
-              <path android:fillColor="#39C6B0" android:pathData="M48,75 L60,75 L60,84 L48,84 Z M38,85 L70,85 L70,90 L38,90 Z"/>
-              <path android:fillColor="#39C6B0" android:pathData="M32,38 L76,38 L76,63 L32,63 Z"/>
-              <path android:fillColor="#101820" android:pathData="M36,42 L72,42 L72,59 L36,59 Z"/>
-              <path android:fillColor="#39C6B0" android:pathData="M78,18 A6,6 0,1 0,90 18 A6,6 0,1 0,78 18"/>
-          </vector>""")
-          folder = res / "mipmap-anydpi-v26"
-          folder.mkdir(parents=True, exist_ok=True)
-          for name in ("ic_launcher", "ic_launcher_round"):
-              (folder / f"{name}.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-                  <background android:drawable="@color/launcher_icon_bg"/>
-                  <foreground android:drawable="@drawable/ic_launcher_foreground"/>
-              </adaptive-icon>""")
-          colors = res / "values"
-          colors.mkdir(parents=True, exist_ok=True)
-          (colors / "launcher_icon.xml").write_text('<resources><color name="launcher_icon_bg">#101820</color></resources>')
-          manifest = Path("app/src/main/AndroidManifest.xml")
-          m = manifest.read_text()
-          if 'android:icon=' in m:
-              m = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', m, count=1)
-          else:
-              m = m.replace('<application', '<application android:icon="@mipmap/ic_launcher"', 1)
-          if 'android:roundIcon=' in m:
-              m = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', m, count=1)
-          else:
-              m = m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
-          manifest.write_text(m)
-          PY
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 repository secret before building."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/ssmonitor-release.jks
+          test -s app/ssmonitor-release.jks
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -77,13 +74,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build APK
+      - name: Build signed release APK
         working-directory: project/SSLatviaMonitor
-        run: gradle clean assembleDebug
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          gradle clean assembleRelease
       - name: Verify APK signature and alignment
         working-directory: project/SSLatviaMonitor
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/release/app-release.apk"
           TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "APK size:"
           ls -lh "$APK"
@@ -93,4 +99,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SS-Latvia-Monitor-APK
-          path: project/SSLatviaMonitor/app/build/outputs/apk/debug/app-debug.apk
+          path: project/SSLatviaMonitor/app/build/outputs/apk/release/app-release.apk
