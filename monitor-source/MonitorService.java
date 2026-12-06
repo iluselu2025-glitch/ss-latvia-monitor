@@ -186,7 +186,7 @@ public class MonitorService extends Service {
     private boolean isRecruitmentAgency(String s) {
         String x = s.toLowerCase(Locale.ROOT);
         String[] blocked = {"personāla atlases", "personāla atlase", "darba iekārtošanas", "darbā iekārtošanas", "darbinieku atlase", "personāla noma", "atlases uzņēmums", "darbā iekārtošanas pakalpojumi",
-            "recruitment agency", "staffing agency", "hr agency", "cv-online", "cv online", "visidarbi", "stafferty", "recruitment", "admin group", "кадров", "агентств", "посредник"};
+            "recruitment agency", "staffing agency", "personnel selection", "hr agency", "cv-online recruitment", "cv online recruitment", "recruitment.lv", "visidarbi", "stafferty", "admin group", "кадров", "агентств", "посредник"};
         for (String word : blocked) if (x.contains(word)) return true;
         return false;
     }
