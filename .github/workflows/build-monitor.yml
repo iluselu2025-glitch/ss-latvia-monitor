@@ -1,0 +1,30 @@
+name: Build SS Latvia Monitor
+on:
+  push:
+    branches: [fix/real-monitor]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract project
+        run: unzip -o SSLatviaMonitor_cloud_build_stage1.zip -d project
+      - name: Apply updated source
+        run: |
+          cp monitor-source/MainActivity.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MainActivity.java
+          cp monitor-source/MonitorService.java project/SSLatviaMonitor/app/src/main/java/lv/ssmonitor/app/MonitorService.java
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        working-directory: project/SSLatviaMonitor
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SS-Latvia-Monitor-APK
+          path: project/SSLatviaMonitor/app/build/outputs/apk/debug/app-debug.apk
