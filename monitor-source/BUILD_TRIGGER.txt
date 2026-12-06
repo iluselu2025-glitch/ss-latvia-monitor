@@ -1,1 +1,1 @@
-Build after adding SS.COM vehicle monitoring and employer detail checks.
+Build after adding CV.lv vacancies and updating app labels.
