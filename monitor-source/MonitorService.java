@@ -12,6 +12,7 @@ public class MonitorService extends Service {
     private Handler handler;
     private Runnable ticker;
     private volatile boolean scanInProgress = false;
+    private volatile boolean serviceStopped = false;
     private static final String CHANNEL = "ss_monitor";
     private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
     private static final String CARS_URL = "https://www.ss.com/lv/transport/cars/sell/";
@@ -19,6 +20,7 @@ public class MonitorService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        serviceStopped = false;
         createChannel();
         startForeground(1, new Notification.Builder(this, CHANNEL)
             .setContentTitle("SS Latvia Monitor")
@@ -34,12 +36,12 @@ public class MonitorService extends Service {
                 scanInProgress = true;
                 new Thread(() -> {
                     try {
-                        scanSsJobs();
-                        scanSsCars();
-                        scanCvJobs();
+                        if (!serviceStopped) scanSsJobs();
+                        if (!serviceStopped) scanSsCars();
+                        if (!serviceStopped) scanCvJobs();
                     } finally {
                         scanInProgress = false;
-                        handler.post(this::scheduleNextScan);
+                        if (!serviceStopped && handler != null) handler.post(this::scheduleNextScan);
                     }
                 }, "SS-Latvia-scan").start();
             }
@@ -231,6 +233,6 @@ public class MonitorService extends Service {
         }
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
-    @Override public void onDestroy() { if (handler != null && ticker != null) handler.removeCallbacks(ticker); super.onDestroy(); }
+    @Override public void onDestroy() { serviceStopped = true; if (handler != null && ticker != null) handler.removeCallbacks(ticker); super.onDestroy(); }
     @Override public IBinder onBind(Intent intent) { return null; }
 }
