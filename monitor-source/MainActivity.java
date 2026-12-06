@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
         prominentTest.setTextSize(16); prominentTest.setOnClickListener(v -> testTelegram());
         page.addView(prominentTest);
         TextView info = new TextView(this);
-        info.setText("\nПоиск автомобилей на SS.COM и вакансий на SS.COM и CV.lv\n\nРасписание проверок:\n07:00–19:00 — каждые 10 минут\n19:00–23:00 — каждые 2 часа\n23:00–07:00 — каждые 4 часа\n");
+        info.setText("\nПоиск автомобилей на SS.COM и вакансий на SS.COM, CV.lv, CVKeskus.ee и Töötukassa\n\nРасписание проверок:\n07:00–19:00 — каждые 10 минут\n19:00–23:00 — каждые 2 часа\n23:00–07:00 — каждые 4 часа\n");
         info.setTextSize(16); page.addView(info);
         TextView tokenLabel = new TextView(this);
         tokenLabel.setText("Токен Telegram-бота (вводить только здесь):");
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
         }); page.addView(stop);
         TextView note = new TextView(this);
-        note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–999 €. Вакансии: только страницы с данными компании; известные кадровые агентства отфильтровываются. Автоматический фильтр не может гарантировать выявление всех посредников.");
+        note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–999 €. Вакансии водителя: Латвия и Эстония. Подходят категории A, B и C; вакансии с обязательной CE исключаются. Источники: SS.COM, CV.lv, CVKeskus.ee и Töötukassa. Известные кадровые агентства отфильтровываются.");
         note.setTextSize(13); page.addView(note);
         setContentView(page);
     }
