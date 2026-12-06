@@ -204,12 +204,12 @@ public class MonitorService extends Service {
 
     private void scanCvKeskusJobs() {
         scanExternalDriverJobs(CVK_JOBS_URL, "cvkeskus_job", "CVKeskus.ee", "https://www.cvkeskus.ee",
-            Pattern.compile("(?is)<a[^>]+href=[\\\\\"']([^\\\\\"']*-[0-9]{5,}[^\\\\\"']*)[\\\\\"'][^>]*>(.*?)</a>"));
+            Pattern.compile("(?is)<a[^>]+href=\"([^\"]*-[0-9]{5,}[^\"]*)\"[^>]*>(.*?)</a>"));
     }
 
     private void scanTootukassaJobs() {
         scanExternalDriverJobs(TOOTUKASSA_JOBS_URL, "tootukassa_job", "Töötukassa", "https://www.tootukassa.ee",
-            Pattern.compile("(?is)<a[^>]+href=[\\\\\"']([^\\\\\"']*(?:joboffers|toopakkum|vacanc|offer)[^\\\\\"']*)[\\\\\"'][^>]*>(.*?)</a>"));
+            Pattern.compile("(?is)<a[^>]+href=\"([^\"]*(?:joboffers|toopakkum|vacanc|offer)[^\"]*)\"[^>]*>(.*?)</a>"));
     }
 
     private void scanExternalDriverJobs(String listUrl, String keyPrefix, String source, String base,
