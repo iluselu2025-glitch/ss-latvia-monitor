@@ -1,0 +1,1 @@
+Trigger build workflow for the SS.COM vacancy monitor source.
