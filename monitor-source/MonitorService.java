@@ -41,7 +41,7 @@ public class MonitorService extends Service {
                         if (!serviceStopped) scanCvJobs();
                     } finally {
                         scanInProgress = false;
-                        if (!serviceStopped && handler != null) handler.post(this::scheduleNextScan);
+                        if (!serviceStopped && handler != null) handler.post(MonitorService.this::scheduleNextScan);
                     }
                 }, "SS-Latvia-scan").start();
             }
