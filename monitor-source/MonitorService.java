@@ -83,7 +83,7 @@ public class MonitorService extends Service {
                 checked++;
                 String detailText = clean(detail);
                 if (detail.isEmpty() || !isDirectEmployer(detail) || !isLatviaTargetJob(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
-                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
+                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\n" + title + "\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
                 }
@@ -145,7 +145,7 @@ public class MonitorService extends Service {
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
                 String key = "ss_car_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
-                if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\\n" + text + "\\n" + url)) {
+                if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\n" + text + "\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
                 }
@@ -184,7 +184,7 @@ public class MonitorService extends Service {
                 String detailText = clean(detail);
                 if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
                 if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText) || !isLatviaTargetJob(title + " " + detailText)) continue;
-                if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\\n" + title + "\\nКомпания: " + companySlug + "\\n" + url)) {
+                if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\n" + title + "\nКомпания: " + companySlug + "\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
                 }
@@ -248,7 +248,7 @@ public class MonitorService extends Service {
             if (detail.isEmpty()) continue;
             String detailText = clean(detail);
             if (!isDriverVacancy(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
-            if (sendTelegram(token, chatId, "Вакансия водителя — " + source + "\\n" + title + "\\n" + url)) {
+            if (sendTelegram(token, chatId, "Вакансия водителя — " + source + "\n" + title + "\n" + url)) {
                 p.edit().putBoolean(key, true).apply();
                 sent++;
             }
@@ -264,6 +264,15 @@ public class MonitorService extends Service {
             c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(15000);
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             String body = "chat_id=" + URLEncoder.encode(chatId, "UTF-8") + "&text=" + URLEncoder.encode(message, "UTF-8");
+            int lastBreak = message.lastIndexOf('\n');
+            if (lastBreak >= 0) {
+                String candidate = message.substring(lastBreak + 1).trim();
+                if (candidate.startsWith("https://")) {
+                    String safeUrl = candidate.replace("\\", "\\\\").replace("\"", "\\\"");
+                    String replyMarkup = "{\"inline_keyboard\":[[{\"text\":\"Открыть объявление\",\"url\":\"" + safeUrl + "\"}]]}";
+                    body += "&reply_markup=" + URLEncoder.encode(replyMarkup, "UTF-8");
+                }
+            }
             try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
             int status = c.getResponseCode();
             return status >= 200 && status < 300;
