@@ -75,13 +75,13 @@ public class MonitorService extends Service {
             Matcher m = a.matcher(html);
             while (m.find() && sent < 40 && checked < 40) {
                 String href = m.group(1), title = clean(m.group(2));
-                if (title.isEmpty() || !isDriverVacancy(title) || isRecruitmentAgency(title)) continue;
+                if (title.isEmpty() || isRecruitmentAgency(title)) continue;
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
                 String key = "ss_job_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
                 String detail = getPage(url);
                 checked++;
-                if (detail.isEmpty() || !isDirectEmployer(detail) || !isDriverVacancy(title + " " + clean(detail)) || isRecruitmentAgency(clean(detail))) continue;
+                String detailText = clean(detail);\n                if (detail.isEmpty() || !isDirectEmployer(detail) || !isLatviaTargetJob(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
                 if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
@@ -169,7 +169,7 @@ public class MonitorService extends Service {
             while (m.find() && sent < 40 && checked < 40) {
                 String href = m.group(1);
                 String title = clean(m.group(2));
-                if (title.isEmpty() || !isDriverVacancy(title)) continue;
+                if (title.isEmpty()) continue;
                 Matcher companyPart = Pattern.compile("/vacancy/[0-9]+/([^/?#]+)/").matcher(href);
                 if (!companyPart.find()) continue;
                 String companySlug = companyPart.group(1).replace('-', ' ');
@@ -182,7 +182,7 @@ public class MonitorService extends Service {
                 if (detail.isEmpty()) continue;
                 String detailText = clean(detail);
                 if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
-                if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText)) continue;
+                if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText) || !isLatviaTargetJob(title + " " + detailText)) continue;
                 if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\\n" + title + "\\nКомпания: " + companySlug + "\\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
@@ -195,14 +195,27 @@ public class MonitorService extends Service {
 
     private boolean isDriverVacancy(String text) {
         String x = text.toLowerCase(Locale.ROOT).replace('ё', 'е');
-        boolean driver = x.matches("(?s).*(\\b(vadit[aā]j[as]|autovadit[aā]j[as]|vadītāj[as]|autovadītāj[as]|soferis|šoferis|autojuht|veokijuht|bussijuht|juht|driver|truck driver|van driver|lorry driver|водител[ья]|шофер|доставщик)\\b).*");
+        boolean driver = x.matches("(?s).*(\\b(vadit[aā]j[as]|autovadit[aā]j[as]|vadītāj[as]|autovadītāj[as]|soferis|šoferis|autojuht|veokijuht|bussijuht|driver|truck driver|van driver|lorry driver|водител[ья]|шофер|доставщик)\\b).*");
         if (!driver) return false;
         // Reject CE / C+E requirements, including common Latvian and Estonian wording.
         if (x.matches("(?s).*(\\bce\\b|c\\s*\\+\\s*e|c\\s*ja\\s*e|c\\s*ja\\s*e-kategooria|ce-kategooria|c\\s*\\+\\s*\\\\(e\\\\)).*")) return false;
         return true;
     }
 
-    private void scanCvKeskusJobs() {
+
+    private boolean isLatviaTargetJob(String text) {
+        String x = text.toLowerCase(Locale.ROOT);
+        if (x.matches("(?s).*(\\bvalka\\b|valkā|valkas novads|valkas).*")) return true;
+        if (!x.matches("(?s).*(\\bvalmiera\\b|valmierā|valmieras novads|valmieras).*")) return false;
+        return isBCDriverVacancy(text);
+    }
+
+    private boolean isBCDriverVacancy(String text) {
+        if (!isDriverVacancy(text)) return false;
+        String x = text.toLowerCase(Locale.ROOT);
+        return x.matches("(?s).*(\\b[bc]\\s*[- ]?kategor(i|y|ia|ija)\\b|\\b[bc]\\s+category\\b|\\bcategory\\s+[bc]\\b|категори[ия]\\s*[bc]\\b|\\b[bc]\\s*категори[ия]).*");
+    }
+\n    private void scanCvKeskusJobs() {
         scanExternalDriverJobs(CVK_JOBS_URL, "cvkeskus_job", "CVKeskus.ee", "https://www.cvkeskus.ee",
             Pattern.compile("(?is)<a[^>]+href=\"([^\"]*-[0-9]{5,}[^\"]*)\"[^>]*>(.*?)</a>"));
     }
