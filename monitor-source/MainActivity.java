@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.view.Gravity;
 import android.widget.*;
+import java.io.*;
+import java.net.*;
 
 public class MainActivity extends Activity {
     EditText token, chatId;
@@ -41,6 +43,8 @@ public class MainActivity extends Activity {
                 .putString("chat_id", chatId.getText().toString().trim()).apply();
             Toast.makeText(this, "Настройки сохранены на телефоне", Toast.LENGTH_SHORT).show();
         }); page.addView(save);
+        Button test = new Button(this); test.setText("Проверить Telegram");
+        test.setOnClickListener(v -> testTelegram()); page.addView(test);
         Button start = new Button(this); start.setText("Запустить мониторинг");
         start.setOnClickListener(v -> {
             prefs.edit().putString("token", token.getText().toString().trim())
@@ -63,5 +67,45 @@ public class MainActivity extends Activity {
         note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–2000 €. Вакансии: только страницы с данными компании; известные кадровые агентства отфильтровываются. Автоматический фильтр не может гарантировать выявление всех посредников.");
         note.setTextSize(13); page.addView(note);
         setContentView(page);
+    }
+
+    private void testTelegram() {
+        String botToken = token.getText().toString().trim();
+        String id = chatId.getText().toString().trim();
+        if (botToken.isEmpty() || id.isEmpty()) {
+            Toast.makeText(this, "Сначала заполни Token и Chat ID", Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit().putString("token", botToken).putString("chat_id", id).apply();
+        Toast.makeText(this, "Проверяю Telegram...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            String result;
+            try {
+                URL u = new URL("https://api.telegram.org/bot" + botToken + "/sendMessage");
+                c = (HttpURLConnection) u.openConnection();
+                c.setRequestMethod("POST"); c.setDoOutput(true);
+                c.setConnectTimeout(15000); c.setReadTimeout(15000);
+                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                String body = "chat_id=" + URLEncoder.encode(id, "UTF-8") +
+                    "&text=" + URLEncoder.encode("Тест SS Latvia Monitor: Telegram работает!", "UTF-8");
+                try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+                int status = c.getResponseCode();
+                InputStream stream = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                StringBuilder response = new StringBuilder();
+                if (stream != null) try (BufferedReader br = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+                    String line; while ((line = br.readLine()) != null) response.append(line);
+                }
+                String json = response.toString();
+                result = status >= 200 && status < 300 && json.contains("\"ok\":true")
+                    ? "УСПЕХ: тестовое сообщение отправлено в Telegram."
+                    : "ОШИБКА Telegram (HTTP " + status + "). Проверь Token и Chat ID.";
+            } catch (Exception e) {
+                result = "ОШИБКА соединения: " + e.getClass().getSimpleName() + ". Проверь интернет.";
+            } finally { if (c != null) c.disconnect(); }
+            final String message = result;
+            runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Проверка Telegram")
+                .setMessage(message).setPositiveButton("OK", null).show());
+        }, "telegram-test").start();
     }
 }
