@@ -60,7 +60,7 @@ public class MonitorService extends Service {
                 if (detail.isEmpty() || !isDirectEmployer(detail) || isRecruitmentAgency(clean(detail))) continue;
                 String key = "ss_job_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
-                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
+                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\n" + title + "\n" + url)) {
                     p.edit().putBoolean(key, true).apply(); sent++;
                 }
             }
@@ -121,7 +121,7 @@ public class MonitorService extends Service {
             String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
             String key = "ss_car_" + Integer.toHexString(url.hashCode());
             if (p.getBoolean(key, false)) continue;
-            if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\\n" + text + "\\n" + url)) {
+            if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\n" + text + "\n" + url)) {
                 p.edit().putBoolean(key, true).apply(); sent++;
             }
         }
@@ -154,8 +154,8 @@ public class MonitorService extends Service {
             if (detail.isEmpty()) continue;
             String detailText = clean(detail);
             if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
-            if (isRecruitmentAgency(companySlug)) continue;
-            if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\\n" + title + "\\nКомпания: " + companySlug + "\\n" + url)) {
+            if (isRecruitmentAgency(companySlug) || isRecruitmentAgency(detailText)) continue;
+            if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\n" + title + "\nКомпания: " + companySlug + "\n" + url)) {
                 p.edit().putBoolean(key, true).apply();
                 sent++;
             }
@@ -185,7 +185,7 @@ public class MonitorService extends Service {
 
     private boolean isRecruitmentAgency(String s) {
         String x = s.toLowerCase(Locale.ROOT);
-        String[] blocked = {"personāla atlases", "personāla atlase", "darba iekārtošanas", "darbā iekārtošanas", "darbinieku atlase",
+        String[] blocked = {"personāla atlases", "personāla atlase", "darba iekārtošanas", "darbā iekārtošanas", "darbinieku atlase", "personāla noma", "atlases uzņēmums", "darbā iekārtošanas pakalpojumi",
             "recruitment agency", "staffing agency", "hr agency", "cv-online", "cv online", "visidarbi", "stafferty", "recruitment", "admin group", "кадров", "агентств", "посредник"};
         for (String word : blocked) if (x.contains(word)) return true;
         return false;
