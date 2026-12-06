@@ -47,7 +47,7 @@ public class MonitorService extends Service {
                 while ((n = in.read(b)) != -1) out.write(b, 0, n);
                 html = new String(out.toByteArray(), "UTF-8");
             }
-            Pattern a = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/work/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+            Pattern a = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/work/are-required/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
             Matcher m = a.matcher(html);
             int sent = 0;
             while (m.find() && sent < 40) {
