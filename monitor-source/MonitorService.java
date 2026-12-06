@@ -11,6 +11,7 @@ import java.util.regex.*;
 public class MonitorService extends Service {
     private Handler handler;
     private Runnable ticker;
+    private volatile boolean scanInProgress = false;
     private static final String CHANNEL = "ss_monitor";
     private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
     private static final String CARS_URL = "https://www.ss.com/lv/transport/cars/sell/";
@@ -26,11 +27,31 @@ public class MonitorService extends Service {
         handler = new Handler(Looper.getMainLooper());
         ticker = new Runnable() {
             @Override public void run() {
-                new Thread(() -> { scanSsJobs(); scanSsCars(); scanCvJobs(); }).start();
-                handler.postDelayed(this, nextDelayMillis());
+                if (scanInProgress) {
+                    handler.postDelayed(this, 60_000L);
+                    return;
+                }
+                scanInProgress = true;
+                new Thread(() -> {
+                    try {
+                        scanSsJobs();
+                        scanSsCars();
+                        scanCvJobs();
+                    } finally {
+                        scanInProgress = false;
+                        handler.post(this::scheduleNextScan);
+                    }
+                }, "SS-Latvia-scan").start();
             }
         };
         handler.post(ticker);
+    }
+
+    private void scheduleNextScan() {
+        if (handler != null && ticker != null) {
+            handler.removeCallbacks(ticker);
+            handler.postDelayed(ticker, nextDelayMillis());
+        }
     }
 
     private void scanSsJobs() {
