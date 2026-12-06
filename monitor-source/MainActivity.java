@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
         }); page.addView(stop);
         TextView note = new TextView(this);
-        note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–2000 €. Вакансии: только страницы с данными компании; известные кадровые агентства отфильтровываются. Автоматический фильтр не может гарантировать выявление всех посредников.");
+        note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–999 €. Вакансии: только страницы с данными компании; известные кадровые агентства отфильтровываются. Автоматический фильтр не может гарантировать выявление всех посредников.");
         note.setTextSize(13); page.addView(note);
         setContentView(page);
     }
