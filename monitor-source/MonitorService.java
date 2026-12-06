@@ -7,6 +7,8 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 import java.util.regex.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MonitorService extends Service {
     private Handler handler;
@@ -260,24 +262,53 @@ public class MonitorService extends Service {
         HttpURLConnection c = null;
         try {
             URL u = new URL("https://api.telegram.org/bot" + token + "/sendMessage");
-            c = (HttpURLConnection) u.openConnection(); c.setRequestMethod("POST");
-            c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(15000);
-            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-            String body = "chat_id=" + URLEncoder.encode(chatId, "UTF-8") + "&text=" + URLEncoder.encode(message, "UTF-8");
-            int lastBreak = message.lastIndexOf('\n');
-            if (lastBreak >= 0) {
-                String candidate = message.substring(lastBreak + 1).trim();
-                if (candidate.startsWith("https://")) {
-                    String safeUrl = candidate.replace("\\", "\\\\").replace("\"", "\\\"");
-                    String replyMarkup = "{\"inline_keyboard\":[[{\"text\":\"Открыть объявление\",\"url\":\"" + safeUrl + "\"}]]}";
-                    body += "&reply_markup=" + URLEncoder.encode(replyMarkup, "UTF-8");
+            c = (HttpURLConnection) u.openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+
+            JSONObject payload = new JSONObject();
+            payload.put("chat_id", chatId);
+            payload.put("text", message);
+
+            // Find a listing URL anywhere in the message, not only on its final line.
+            Matcher urlMatcher = Pattern.compile("https?://[^\\s<>\\\"]+").matcher(message);
+            if (urlMatcher.find()) {
+                String listingUrl = urlMatcher.group().replaceAll("[),.]+$", "");
+                JSONObject button = new JSONObject();
+                button.put("text", "Открыть объявление");
+                button.put("url", listingUrl);
+                JSONArray row = new JSONArray();
+                row.put(button);
+                JSONArray keyboard = new JSONArray();
+                keyboard.put(row);
+                JSONObject markup = new JSONObject();
+                markup.put("inline_keyboard", keyboard);
+                payload.put("reply_markup", markup);
+            }
+
+            try (OutputStream os = c.getOutputStream()) {
+                os.write(payload.toString().getBytes("UTF-8"));
+            }
+            int status = c.getResponseCode();
+            InputStream response = status >= 200 && status < 400 ? c.getInputStream() : c.getErrorStream();
+            if (response != null) {
+                try (InputStream in = response; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[2048];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    String result = new String(out.toByteArray(), "UTF-8");
+                    return status >= 200 && status < 300 && result.contains("\\"ok\\":true");
                 }
             }
-            try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
-            int status = c.getResponseCode();
-            return status >= 200 && status < 300;
-        } catch (Exception e) { return false; }
-        finally { if (c != null) c.disconnect(); }
+            return false;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private String clean(String s) {
