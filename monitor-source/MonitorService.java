@@ -300,7 +300,7 @@ public class MonitorService extends Service {
                     int count;
                     while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
                     String result = new String(out.toByteArray(), "UTF-8");
-                    return status >= 200 && status < 300 && result.contains("\\"ok\\":true");
+                    return status >= 200 && status < 300 && result.contains("\"ok\":true");
                 }
             }
             return false;
