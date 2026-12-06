@@ -17,6 +17,8 @@ public class MonitorService extends Service {
     private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
     private static final String CARS_URL = "https://www.ss.com/lv/transport/cars/sell/";
     private static final String CV_JOBS_URL = "https://www.cv.lv/lv/search-landing/job-ads";
+    private static final String CVK_JOBS_URL = "https://www.cvkeskus.ee/toopakkumised";
+    private static final String TOOTUKASSA_JOBS_URL = "https://www.tootukassa.ee/en/joboffers";
 
     @Override public void onCreate() {
         super.onCreate();
@@ -39,6 +41,8 @@ public class MonitorService extends Service {
                         if (!serviceStopped) scanSsJobs();
                         if (!serviceStopped) scanSsCars();
                         if (!serviceStopped) scanCvJobs();
+                        if (!serviceStopped) scanCvKeskusJobs();
+                        if (!serviceStopped) scanTootukassaJobs();
                     } finally {
                         scanInProgress = false;
                         if (!serviceStopped && handler != null) handler.post(MonitorService.this::scheduleNextScan);
@@ -71,13 +75,13 @@ public class MonitorService extends Service {
             Matcher m = a.matcher(html);
             while (m.find() && sent < 40 && checked < 40) {
                 String href = m.group(1), title = clean(m.group(2));
-                if (title.isEmpty() || isRecruitmentAgency(title)) continue;
+                if (title.isEmpty() || !isDriverVacancy(title) || isRecruitmentAgency(title)) continue;
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
                 String key = "ss_job_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
                 String detail = getPage(url);
                 checked++;
-                if (detail.isEmpty() || !isDirectEmployer(detail) || isRecruitmentAgency(clean(detail))) continue;
+                if (detail.isEmpty() || !isDirectEmployer(detail) || !isDriverVacancy(title + " " + clean(detail)) || isRecruitmentAgency(clean(detail))) continue;
                 if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
@@ -165,7 +169,7 @@ public class MonitorService extends Service {
             while (m.find() && sent < 40 && checked < 40) {
                 String href = m.group(1);
                 String title = clean(m.group(2));
-                if (title.isEmpty()) continue;
+                if (title.isEmpty() || !isDriverVacancy(title)) continue;
                 Matcher companyPart = Pattern.compile("/vacancy/[0-9]+/([^/?#]+)/").matcher(href);
                 if (!companyPart.find()) continue;
                 String companySlug = companyPart.group(1).replace('-', ' ');
@@ -186,6 +190,55 @@ public class MonitorService extends Service {
             }
         }
         p.edit().putLong("last_cv_jobs_scan", System.currentTimeMillis()).apply();
+    }
+
+
+    private boolean isDriverVacancy(String text) {
+        String x = text.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        boolean driver = x.matches("(?s).*(\\\\b(vadit[aā]j[as]|autovadit[aā]j[as]|soferis|šoferis|autojuht|veokijuht|bussijuht|juht|driver|truck driver|van driver|lorry driver|водител[ья]|шофер|доставщик)\\\\b).*");
+        if (!driver) return false;
+        // Reject CE / C+E requirements, including common Latvian and Estonian wording.
+        if (x.matches("(?s).*(\\\\bce\\\\b|c\\\\s*\\\\+\\\\s*e|c\\\\s*ja\\\\s*e|c\\\\s*ja\\\\s*e-kategooria|ce-kategooria|c\\\\s*\\\\+\\\\s*\\\\(e\\\\)).*")) return false;
+        return true;
+    }
+
+    private void scanCvKeskusJobs() {
+        scanExternalDriverJobs(CVK_JOBS_URL, "cvkeskus_job", "CVKeskus.ee", "https://www.cvkeskus.ee",
+            Pattern.compile("(?is)<a[^>]+href=[\\\\\"']([^\\\\\"']*-[0-9]{5,}[^\\\\\"']*)[\\\\\"'][^>]*>(.*?)</a>"));
+    }
+
+    private void scanTootukassaJobs() {
+        scanExternalDriverJobs(TOOTUKASSA_JOBS_URL, "tootukassa_job", "Töötukassa", "https://www.tootukassa.ee",
+            Pattern.compile("(?is)<a[^>]+href=[\\\\\"']([^\\\\\"']*(?:joboffers|toopakkum|vacanc|offer)[^\\\\\"']*)[\\\\\"'][^>]*>(.*?)</a>"));
+    }
+
+    private void scanExternalDriverJobs(String listUrl, String keyPrefix, String source, String base,
+                                        Pattern linkPattern) {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        String token = p.getString("token", "").trim();
+        String chatId = p.getString("chat_id", "").trim();
+        if (token.isEmpty() || chatId.isEmpty()) return;
+        String html = getPage(listUrl);
+        if (html.isEmpty()) return;
+        Matcher m = linkPattern.matcher(html);
+        int checked = 0, sent = 0;
+        while (m.find() && checked < 40 && sent < 20) {
+            String href = m.group(1), title = clean(m.group(2));
+            if (title.isEmpty() || !isDriverVacancy(title) || isRecruitmentAgency(title)) continue;
+            String url = href.startsWith("http") ? href : base + (href.startsWith("/") ? "" : "/") + href;
+            String key = keyPrefix + "_" + Integer.toHexString(url.hashCode());
+            if (p.getBoolean(key, false)) continue;
+            String detail = getPage(url);
+            checked++;
+            if (detail.isEmpty()) continue;
+            String detailText = clean(detail);
+            if (!isDriverVacancy(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
+            if (sendTelegram(token, chatId, "Вакансия водителя — " + source + "\\n" + title + "\\n" + url)) {
+                p.edit().putBoolean(key, true).apply();
+                sent++;
+            }
+        }
+        p.edit().putLong("last_" + keyPrefix + "_scan", System.currentTimeMillis()).apply();
     }
 
     private boolean sendTelegram(String token, String chatId, String message) {
