@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
         title.setTextSize(25); title.setGravity(Gravity.CENTER);
         page.addView(title);
         TextView info = new TextView(this);
-        info.setText("\nПоиск автомобилей и вакансий на SS.COM\n\nРасписание проверок:\n07:00–19:00 — каждые 10 минут\n19:00–23:00 — каждые 2 часа\n23:00–07:00 — каждые 4 часа\n");
+        info.setText("\nПоиск автомобилей на SS.COM и вакансий на SS.COM и CV.lv\n\nРасписание проверок:\n07:00–19:00 — каждые 10 минут\n19:00–23:00 — каждые 2 часа\n23:00–07:00 — каждые 4 часа\n");
         info.setTextSize(16); page.addView(info);
         TextView tokenLabel = new TextView(this);
         tokenLabel.setText("Токен Telegram-бота (вводить только здесь):");
@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
             }
             Intent i = new Intent(this, MonitorService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-            Toast.makeText(this, "Мониторинг запущен. Проверяются вакансии SS.COM.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Мониторинг запущен. Проверяются SS.COM и CV.lv.", Toast.LENGTH_LONG).show();
         }); page.addView(start);
         Button stop = new Button(this); stop.setText("Остановить мониторинг");
         stop.setOnClickListener(v -> {
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
         }); page.addView(stop);
         TextView note = new TextView(this);
-        note.setText("\nИсточник вакансий: SS.COM → Vakances (Vajadzīgi darbinieki). Явно указанные кадровые агентства отфильтровываются; автоматический фильтр не может гарантировать, что каждое объявление размещено самим работодателем.");
+        note.setText("\nИсточники: SS.COM и CV.lv. Автомобили: SS.COM, цена 1–2000 €. Вакансии: только страницы с данными компании; известные кадровые агентства отфильтровываются. Автоматический фильтр не может гарантировать выявление всех посредников.");
         note.setTextSize(13); page.addView(note);
         setContentView(page);
     }
