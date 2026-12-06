@@ -61,36 +61,30 @@ public class MonitorService extends Service {
         String token = p.getString("token", "").trim();
         String chatId = p.getString("chat_id", "").trim();
         if (token.isEmpty() || chatId.isEmpty()) return;
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(JOBS_URL).openConnection();
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) AppleWebKit/537.36 Chrome/120 Safari/537.36");
-            c.setConnectTimeout(15000); c.setReadTimeout(20000);
-            String html;
-            try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] b = new byte[8192]; int n;
-                while ((n = in.read(b)) != -1) out.write(b, 0, n);
-                html = new String(out.toByteArray(), "UTF-8");
-            }
-            Pattern a = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/work/are-required/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+        Pattern a = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/work/are-required/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+        int sent = 0;
+        int checked = 0;
+        for (int page = 0; page < 3 && checked < 40; page++) {
+            String pageUrl = page == 0 ? JOBS_URL : JOBS_URL + "page" + (page + 1) + ".html";
+            String html = getPage(pageUrl);
+            if (html.isEmpty()) continue;
             Matcher m = a.matcher(html);
-            int sent = 0;
-            while (m.find() && sent < 40) {
+            while (m.find() && sent < 40 && checked < 40) {
                 String href = m.group(1), title = clean(m.group(2));
                 if (title.isEmpty() || isRecruitmentAgency(title)) continue;
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
-                String detail = getPage(url);
-                if (detail.isEmpty() || !isDirectEmployer(detail) || isRecruitmentAgency(clean(detail))) continue;
                 String key = "ss_job_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
-                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\n" + title + "\n" + url)) {
-                    p.edit().putBoolean(key, true).apply(); sent++;
+                String detail = getPage(url);
+                checked++;
+                if (detail.isEmpty() || !isDirectEmployer(detail) || isRecruitmentAgency(clean(detail))) continue;
+                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
+                    p.edit().putBoolean(key, true).apply();
+                    sent++;
                 }
             }
-            p.edit().putLong("last_ss_jobs_scan", System.currentTimeMillis()).apply();
-        } catch (Exception e) {
-            p.edit().putString("last_error", "SS.COM: " + e.getClass().getSimpleName()).apply();
-        } finally { if (c != null) c.disconnect(); }
+        }
+        p.edit().putLong("last_ss_jobs_scan", System.currentTimeMillis()).apply();
     }
 
 
