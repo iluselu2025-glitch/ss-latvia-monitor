@@ -102,7 +102,7 @@ public class MonitorService extends Service {
         if (html.isEmpty()) return;
         Pattern rows = Pattern.compile("(?is)<tr[^>]*>(.*?)</tr>");
         Pattern link = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/transport/cars/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
-        Pattern price = Pattern.compile("([0-9][0-9\\u00a0\\s]*)\\s*€");
+        Pattern price = Pattern.compile("([0-9][0-9,\\.\\u00a0\\s]*)\\s*€");
         Matcher rm = rows.matcher(html);
         int sent = 0;
         while (rm.find() && sent < 60) {
