@@ -81,7 +81,8 @@ public class MonitorService extends Service {
                 if (p.getBoolean(key, false)) continue;
                 String detail = getPage(url);
                 checked++;
-                String detailText = clean(detail);\n                if (detail.isEmpty() || !isDirectEmployer(detail) || !isLatviaTargetJob(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
+                String detailText = clean(detail);
+                if (detail.isEmpty() || !isDirectEmployer(detail) || !isLatviaTargetJob(title + " " + detailText) || isRecruitmentAgency(detailText)) continue;
                 if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
                     p.edit().putBoolean(key, true).apply();
                     sent++;
@@ -215,7 +216,8 @@ public class MonitorService extends Service {
         String x = text.toLowerCase(Locale.ROOT);
         return x.matches("(?s).*(\\b[bc]\\s*[- ]?kategor(i|y|ia|ija|ooria)\\b|\\b[bc]\\s+category\\b|\\bcategory\\s+[bc]\\b|категори[ия]\\s*[bc]\\b|\\b[bc]\\s*категори[ия]).*");
     }
-\n    private void scanCvKeskusJobs() {
+
+    private void scanCvKeskusJobs() {
         scanExternalDriverJobs(CVK_JOBS_URL, "cvkeskus_job", "CVKeskus.ee", "https://www.cvkeskus.ee",
             Pattern.compile("(?is)<a[^>]+href=\"([^\"]*-[0-9]{5,}[^\"]*)\"[^>]*>(.*?)</a>"));
     }
