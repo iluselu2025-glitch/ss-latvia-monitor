@@ -195,10 +195,10 @@ public class MonitorService extends Service {
 
     private boolean isDriverVacancy(String text) {
         String x = text.toLowerCase(Locale.ROOT).replace('ё', 'е');
-        boolean driver = x.matches("(?s).*(\\\\b(vadit[aā]j[as]|autovadit[aā]j[as]|soferis|šoferis|autojuht|veokijuht|bussijuht|juht|driver|truck driver|van driver|lorry driver|водител[ья]|шофер|доставщик)\\\\b).*");
+        boolean driver = x.matches("(?s).*(\\b(vadit[aā]j[as]|autovadit[aā]j[as]|vadītāj[as]|autovadītāj[as]|soferis|šoferis|autojuht|veokijuht|bussijuht|juht|driver|truck driver|van driver|lorry driver|водител[ья]|шофер|доставщик)\\b).*");
         if (!driver) return false;
         // Reject CE / C+E requirements, including common Latvian and Estonian wording.
-        if (x.matches("(?s).*(\\\\bce\\\\b|c\\\\s*\\\\+\\\\s*e|c\\\\s*ja\\\\s*e|c\\\\s*ja\\\\s*e-kategooria|ce-kategooria|c\\\\s*\\\\+\\\\s*\\\\(e\\\\)).*")) return false;
+        if (x.matches("(?s).*(\\bce\\b|c\\s*\\+\\s*e|c\\s*ja\\s*e|c\\s*ja\\s*e-kategooria|ce-kategooria|c\\s*\\+\\s*\\\\(e\\\\)).*")) return false;
         return true;
     }
 
