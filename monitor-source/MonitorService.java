@@ -121,36 +121,39 @@ public class MonitorService extends Service {
         String token = p.getString("token", "").trim();
         String chatId = p.getString("chat_id", "").trim();
         if (token.isEmpty() || chatId.isEmpty()) return;
-        String html = getPage(CARS_URL);
-        if (html.isEmpty()) return;
         Pattern rows = Pattern.compile("(?is)<tr[^>]*>(.*?)</tr>");
         Pattern link = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/transport/cars/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
         Pattern price = Pattern.compile("([0-9][0-9,\\.\\u00a0\\s]*)\\s*€");
-        Matcher rm = rows.matcher(html);
         int sent = 0;
-        while (rm.find() && sent < 60) {
-            String row = rm.group(1);
-            Matcher lm = link.matcher(row);
-            if (!lm.find()) continue;
-            String href = lm.group(1);
-            String text = clean(row);
-            Matcher pm = price.matcher(text);
-            if (!pm.find()) continue;
-            String digits = pm.group(1).replaceAll("[^0-9]", "");
-            if (digits.isEmpty()) continue;
-            int amount;
-            try { amount = Integer.parseInt(digits); } catch (Exception e) { continue; }
-            if (amount < 1 || amount > 2000 || text.toLowerCase(Locale.ROOT).contains("pērku")) continue;
-            String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
-            String key = "ss_car_" + Integer.toHexString(url.hashCode());
-            if (p.getBoolean(key, false)) continue;
-            if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\n" + text + "\n" + url)) {
-                p.edit().putBoolean(key, true).apply(); sent++;
+        for (int page = 0; page < 5 && sent < 60; page++) {
+            String pageUrl = page == 0 ? CARS_URL : CARS_URL + "page" + (page + 1) + ".html";
+            String html = getPage(pageUrl);
+            if (html.isEmpty()) continue;
+            Matcher rm = rows.matcher(html);
+            while (rm.find() && sent < 60) {
+                String row = rm.group(1);
+                Matcher lm = link.matcher(row);
+                if (!lm.find()) continue;
+                String href = lm.group(1);
+                String text = clean(row);
+                Matcher pm = price.matcher(text);
+                if (!pm.find()) continue;
+                String digits = pm.group(1).replaceAll("[^0-9]", "");
+                if (digits.isEmpty()) continue;
+                int amount;
+                try { amount = Integer.parseInt(digits); } catch (Exception e) { continue; }
+                if (amount < 1 || amount > 2000 || text.toLowerCase(Locale.ROOT).contains("pērku")) continue;
+                String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
+                String key = "ss_car_" + Integer.toHexString(url.hashCode());
+                if (p.getBoolean(key, false)) continue;
+                if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\\n" + text + "\\n" + url)) {
+                    p.edit().putBoolean(key, true).apply();
+                    sent++;
+                }
             }
         }
         p.edit().putLong("last_ss_cars_scan", System.currentTimeMillis()).apply();
     }
-
 
     private void scanCvJobs() {
         SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
