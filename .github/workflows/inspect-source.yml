@@ -1,0 +1,15 @@
+name: Inspect Android source
+on:
+  push:
+    branches: [fix/real-monitor]
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract project sources
+        run: unzip -o SSLatviaMonitor_cloud_build_stage1.zip -d extracted
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-source-inspection
+          path: extracted/SSLatviaMonitor/app/src/main
