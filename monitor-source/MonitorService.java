@@ -1,0 +1,118 @@
+package lv.ssmonitor.app;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.regex.*;
+
+public class MonitorService extends Service {
+    private Handler handler;
+    private Runnable ticker;
+    private static final String CHANNEL = "ss_monitor";
+    private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
+
+    @Override public void onCreate() {
+        super.onCreate();
+        createChannel();
+        startForeground(1, new Notification.Builder(this, CHANNEL)
+            .setContentTitle("SS Latvia Monitor")
+            .setContentText("Мониторинг вакансий SS.COM активен")
+            .setSmallIcon(android.R.drawable.ic_menu_search).build());
+        handler = new Handler(Looper.getMainLooper());
+        ticker = new Runnable() {
+            @Override public void run() {
+                new Thread(() -> scanSsJobs()).start();
+                handler.postDelayed(this, nextDelayMillis());
+            }
+        };
+        handler.post(ticker);
+    }
+
+    private void scanSsJobs() {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        String token = p.getString("token", "").trim();
+        String chatId = p.getString("chat_id", "").trim();
+        if (token.isEmpty() || chatId.isEmpty()) return;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(JOBS_URL).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) AppleWebKit/537.36 Chrome/120 Safari/537.36");
+            c.setConnectTimeout(15000); c.setReadTimeout(20000);
+            String html;
+            try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] b = new byte[8192]; int n;
+                while ((n = in.read(b)) != -1) out.write(b, 0, n);
+                html = new String(out.toByteArray(), "UTF-8");
+            }
+            Pattern a = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/work/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+            Matcher m = a.matcher(html);
+            int sent = 0;
+            while (m.find() && sent < 40) {
+                String href = m.group(1), title = clean(m.group(2));
+                if (title.isEmpty() || isRecruitmentAgency(title)) continue;
+                String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
+                String key = "ss_job_" + Integer.toHexString(url.hashCode());
+                if (p.getBoolean(key, false)) continue;
+                if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
+                    p.edit().putBoolean(key, true).apply(); sent++;
+                }
+            }
+            p.edit().putLong("last_ss_jobs_scan", System.currentTimeMillis()).apply();
+        } catch (Exception e) {
+            p.edit().putString("last_error", "SS.COM: " + e.getClass().getSimpleName()).apply();
+        } finally { if (c != null) c.disconnect(); }
+    }
+
+    private boolean sendTelegram(String token, String chatId, String message) {
+        HttpURLConnection c = null;
+        try {
+            URL u = new URL("https://api.telegram.org/bot" + token + "/sendMessage");
+            c = (HttpURLConnection) u.openConnection(); c.setRequestMethod("POST");
+            c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(15000);
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            String body = "chat_id=" + URLEncoder.encode(chatId, "UTF-8") + "&text=" + URLEncoder.encode(message, "UTF-8");
+            try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+            int status = c.getResponseCode();
+            return status >= 200 && status < 300;
+        } catch (Exception e) { return false; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    private String clean(String s) {
+        return s.replaceAll("(?is)<[^>]+>", " ").replace("&nbsp;", " ").replace("&quot;", "\\\"")
+            .replace("&amp;", "&").replace("&#39;", "'").replaceAll("\\s+", " ").trim();
+    }
+
+    private boolean isRecruitmentAgency(String s) {
+        String x = s.toLowerCase(Locale.ROOT);
+        String[] blocked = {"personāla atlases", "darba iekārtošanas", "darbā iekārtošanas",
+            "recruitment agency", "staffing agency", "hr agency", "кадров", "агентств", "посредник"};
+        for (String word : blocked) if (x.contains(word)) return true;
+        return false;
+    }
+
+    private long nextDelayMillis() {
+        Calendar c = Calendar.getInstance();
+        int hour = c.get(Calendar.HOUR_OF_DAY), minute = c.get(Calendar.MINUTE), second = c.get(Calendar.SECOND);
+        int now = hour * 3600 + minute * 60 + second;
+        int start, interval;
+        if (hour >= 7 && hour < 19) { start = 7 * 3600; interval = 600; }
+        else if (hour >= 19 && hour < 23) { start = 19 * 3600; interval = 7200; }
+        else { start = 23 * 3600; interval = 14400; }
+        int elapsed = now >= start ? now - start : 86400 - start + now;
+        return (((elapsed / interval) + 1) * interval - elapsed) * 1000L;
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Мониторинг SS.COM", NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        }
+    }
+    @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
+    @Override public void onDestroy() { if (handler != null && ticker != null) handler.removeCallbacks(ticker); super.onDestroy(); }
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
