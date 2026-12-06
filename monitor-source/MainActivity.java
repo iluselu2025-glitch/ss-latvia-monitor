@@ -2,6 +2,7 @@ package lv.ssmonitor.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
