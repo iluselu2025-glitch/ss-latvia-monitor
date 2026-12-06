@@ -136,7 +136,7 @@ public class MonitorService extends Service {
                 if (digits.isEmpty()) continue;
                 int amount;
                 try { amount = Integer.parseInt(digits); } catch (Exception e) { continue; }
-                if (amount < 1 || amount > 2000 || text.toLowerCase(Locale.ROOT).contains("pērku")) continue;
+                if (amount < 1 || amount > 999 || text.toLowerCase(Locale.ROOT).contains("pērku")) continue;
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
                 String key = "ss_car_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
