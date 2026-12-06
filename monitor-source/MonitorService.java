@@ -14,6 +14,7 @@ public class MonitorService extends Service {
     private static final String CHANNEL = "ss_monitor";
     private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
     private static final String CARS_URL = "https://www.ss.com/lv/transport/cars/sell/";
+    private static final String CV_JOBS_URL = "https://www.cv.lv/lv/search-landing/job-ads";
 
     @Override public void onCreate() {
         super.onCreate();
@@ -25,7 +26,7 @@ public class MonitorService extends Service {
         handler = new Handler(Looper.getMainLooper());
         ticker = new Runnable() {
             @Override public void run() {
-                new Thread(() -> { scanSsJobs(); scanSsCars(); }).start();
+                new Thread(() -> { scanSsJobs(); scanSsCars(); scanCvJobs(); }).start();
                 handler.postDelayed(this, nextDelayMillis());
             }
         };
@@ -127,6 +128,41 @@ public class MonitorService extends Service {
         p.edit().putLong("last_ss_cars_scan", System.currentTimeMillis()).apply();
     }
 
+
+    private void scanCvJobs() {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        String token = p.getString("token", "").trim();
+        String chatId = p.getString("chat_id", "").trim();
+        if (token.isEmpty() || chatId.isEmpty()) return;
+        String html = getPage(CV_JOBS_URL);
+        if (html.isEmpty()) return;
+        Pattern vacancy = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/vacancy/[0-9]+/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+        Matcher m = vacancy.matcher(html);
+        int sent = 0;
+        while (m.find() && sent < 40) {
+            String href = m.group(1);
+            String title = clean(m.group(2));
+            if (title.isEmpty()) continue;
+            Matcher companyPart = Pattern.compile("/vacancy/[0-9]+/([^/?#]+)/").matcher(href);
+            if (!companyPart.find()) continue;
+            String companySlug = companyPart.group(1).replace('-', ' ');
+            if (isRecruitmentAgency(companySlug)) continue;
+            String url = href.startsWith("http") ? href : "https://www.cv.lv" + (href.startsWith("/") ? "" : "/") + href;
+            String key = "cv_job_" + Integer.toHexString(url.hashCode());
+            if (p.getBoolean(key, false)) continue;
+            String detail = getPage(url);
+            if (detail.isEmpty()) continue;
+            String detailText = clean(detail);
+            if (!detailText.toLowerCase(Locale.ROOT).contains("reģistrācijas numurs")) continue;
+            if (isRecruitmentAgency(companySlug)) continue;
+            if (sendTelegram(token, chatId, "Новая вакансия на CV.lv\\n" + title + "\\nКомпания: " + companySlug + "\\n" + url)) {
+                p.edit().putBoolean(key, true).apply();
+                sent++;
+            }
+        }
+        p.edit().putLong("last_cv_jobs_scan", System.currentTimeMillis()).apply();
+    }
+
     private boolean sendTelegram(String token, String chatId, String message) {
         HttpURLConnection c = null;
         try {
@@ -149,8 +185,8 @@ public class MonitorService extends Service {
 
     private boolean isRecruitmentAgency(String s) {
         String x = s.toLowerCase(Locale.ROOT);
-        String[] blocked = {"personāla atlases", "darba iekārtošanas", "darbā iekārtošanas",
-            "recruitment agency", "staffing agency", "hr agency", "кадров", "агентств", "посредник"};
+        String[] blocked = {"personāla atlases", "personāla atlase", "darba iekārtošanas", "darbā iekārtošanas", "darbinieku atlase",
+            "recruitment agency", "staffing agency", "hr agency", "cv-online", "cv online", "visidarbi", "stafferty", "recruitment", "admin group", "кадров", "агентств", "посредник"};
         for (String word : blocked) if (x.contains(word)) return true;
         return false;
     }
