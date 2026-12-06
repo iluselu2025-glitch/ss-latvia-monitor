@@ -13,6 +13,7 @@ public class MonitorService extends Service {
     private Runnable ticker;
     private static final String CHANNEL = "ss_monitor";
     private static final String JOBS_URL = "https://www.ss.com/lv/work/are-required/";
+    private static final String CARS_URL = "https://www.ss.com/lv/transport/cars/sell/";
 
     @Override public void onCreate() {
         super.onCreate();
@@ -24,7 +25,7 @@ public class MonitorService extends Service {
         handler = new Handler(Looper.getMainLooper());
         ticker = new Runnable() {
             @Override public void run() {
-                new Thread(() -> scanSsJobs()).start();
+                new Thread(() -> { scanSsJobs(); scanSsCars(); }).start();
                 handler.postDelayed(this, nextDelayMillis());
             }
         };
@@ -54,6 +55,8 @@ public class MonitorService extends Service {
                 String href = m.group(1), title = clean(m.group(2));
                 if (title.isEmpty() || isRecruitmentAgency(title)) continue;
                 String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
+                String detail = getPage(url);
+                if (detail.isEmpty() || !isDirectEmployer(detail) || isRecruitmentAgency(clean(detail))) continue;
                 String key = "ss_job_" + Integer.toHexString(url.hashCode());
                 if (p.getBoolean(key, false)) continue;
                 if (sendTelegram(token, chatId, "Новая вакансия на SS.COM\\n" + title + "\\n" + url)) {
@@ -64,6 +67,64 @@ public class MonitorService extends Service {
         } catch (Exception e) {
             p.edit().putString("last_error", "SS.COM: " + e.getClass().getSimpleName()).apply();
         } finally { if (c != null) c.disconnect(); }
+    }
+
+
+    private String getPage(String address) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(address).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) AppleWebKit/537.36 Chrome/120 Safari/537.36");
+            c.setConnectTimeout(10000); c.setReadTimeout(12000);
+            try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] b = new byte[8192]; int n;
+                while ((n = in.read(b)) != -1) out.write(b, 0, n);
+                return new String(out.toByteArray(), "UTF-8");
+            }
+        } catch (Exception e) { return ""; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    private boolean isDirectEmployer(String html) {
+        String page = clean(html).toLowerCase(Locale.ROOT);
+        return page.contains("darba devēja statuss") &&
+            page.contains("kompānijas nosaukums") &&
+            page.contains("juridiska persona");
+    }
+
+    private void scanSsCars() {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        String token = p.getString("token", "").trim();
+        String chatId = p.getString("chat_id", "").trim();
+        if (token.isEmpty() || chatId.isEmpty()) return;
+        String html = getPage(CARS_URL);
+        if (html.isEmpty()) return;
+        Pattern rows = Pattern.compile("(?is)<tr[^>]*>(.*?)</tr>");
+        Pattern link = Pattern.compile("(?is)<a[^>]+href=[\\\"']([^\\\"']*/msg/lv/transport/cars/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>");
+        Pattern price = Pattern.compile("([0-9][0-9\\u00a0\\s]*)\\s*€");
+        Matcher rm = rows.matcher(html);
+        int sent = 0;
+        while (rm.find() && sent < 60) {
+            String row = rm.group(1);
+            Matcher lm = link.matcher(row);
+            if (!lm.find()) continue;
+            String href = lm.group(1);
+            String text = clean(row);
+            Matcher pm = price.matcher(text);
+            if (!pm.find()) continue;
+            String digits = pm.group(1).replaceAll("[^0-9]", "");
+            if (digits.isEmpty()) continue;
+            int amount;
+            try { amount = Integer.parseInt(digits); } catch (Exception e) { continue; }
+            if (amount < 1 || amount > 2000 || text.toLowerCase(Locale.ROOT).contains("pērku")) continue;
+            String url = href.startsWith("http") ? href : "https://www.ss.com" + (href.startsWith("/") ? "" : "/") + href;
+            String key = "ss_car_" + Integer.toHexString(url.hashCode());
+            if (p.getBoolean(key, false)) continue;
+            if (sendTelegram(token, chatId, "Новый автомобиль на SS.COM — " + amount + " €\\n" + text + "\\n" + url)) {
+                p.edit().putBoolean(key, true).apply(); sent++;
+            }
+        }
+        p.edit().putLong("last_ss_cars_scan", System.currentTimeMillis()).apply();
     }
 
     private boolean sendTelegram(String token, String chatId, String message) {
