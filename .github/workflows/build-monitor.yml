@@ -22,12 +22,15 @@ jobs:
           p = Path("app/build.gradle")
           s = p.read_text()
           s = s.replace("applicationId 'lv.ssmonitor.app'", "applicationId 'lv.ssmonitor.monitor'")
-          s = s.replace("versionCode 2", "versionCode 4")
-          s = s.replace("versionCode 3", "versionCode 4")
-          s = s.replace("versionName '0.1'", "versionName '4.0'")
+          s = s.replace("versionCode 2", "versionCode 5")
+          s = s.replace("versionCode 3", "versionCode 5")
+          s = s.replace("versionCode 4", "versionCode 5")
+          s = s.replace("versionName '0.1'", "versionName '5.0'")
+          s = s.replace("versionName '4.0'", "versionName '5.0'")
           p.write_text(s)
           m = Path("app/src/main/AndroidManifest.xml")
-          s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — новая версия"')
+          s = m.read_text().replace('android:label="SS Latvia Monitor"', 'android:label="SS Latvia Monitor — версия 5.0"')
+          s = s.replace('android:label="SS Latvia Monitor — новая версия"', 'android:label="SS Latvia Monitor — версия 5.0"')
           m.write_text(s)
           PY
       - uses: actions/setup-java@v5
@@ -39,7 +42,17 @@ jobs:
           gradle-version: '8.9'
       - name: Build APK
         working-directory: project/SSLatviaMonitor
-        run: gradle assembleDebug
+        run: gradle clean assembleDebug
+      - name: Verify APK signature and alignment
+        working-directory: project/SSLatviaMonitor
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          echo "APK size:"
+          ls -lh "$APK"
+          "$TOOLS_DIR/zipalign" -c -v 4 "$APK"
+          "$TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK"
+          unzip -t "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: SS-Latvia-Monitor-APK
