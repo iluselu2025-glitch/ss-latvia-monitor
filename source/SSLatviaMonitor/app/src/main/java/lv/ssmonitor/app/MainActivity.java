@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         chatLabel.setText("Telegram Chat ID:");
         page.addView(chatLabel);
         chatId = new EditText(this);
-        chatId.setSingleLine(true); chatId.setHint("Будет добавлено на следующем этапе");
+        chatId.setSingleLine(true); chatId.setHint("Числовой Chat ID Telegram");
         chatId.setText(prefs.getString("chat_id", ""));
         page.addView(chatId);
 
@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
             }
             Intent i = new Intent(this, MonitorService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-            Toast.makeText(this, "Настройки сохранены. Подключение реального поиска ещё в разработке.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Помогатор запущен. Проверка новых объявлений выполняется по расписанию.", Toast.LENGTH_LONG).show();
         });
         page.addView(start);
 
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
         page.addView(stop);
 
         TextView note = new TextView(this);
-        note.setText("\nВнимание: экран настроек подготовлен. Получение объявлений с SS.COM, проверка даты техосмотра и применение фильтров к результатам пока не подключены.");
+        note.setText("\nПомогатор проверяет новые объявления легковых автомобилей SS.COM и отправляет подходящие варианты в Telegram. При первом запуске текущие объявления запоминаются без рассылки; уведомления приходят о новых объявлениях. Если техосмотр не удалось определить, объявление не попадёт в выборки «есть» или «нет».");
         note.setTextSize(13);
         page.addView(note);
         setContentView(scroll);
