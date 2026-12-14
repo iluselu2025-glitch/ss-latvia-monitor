@@ -144,7 +144,7 @@ public class MonitorService extends Service {
     private int parsePrice(String text) {
         // SS.COM commonly formats thousands with commas (14,750 €) and
         // sometimes with spaces (14 750 €). Accept both, plus EUR suffix.
-        Matcher matcher = Pattern.compile("(?<!\\d)([0-9][0-9\\s,\\.]*?)\\s*(?:€|eur)\\b?", Pattern.CASE_INSENSITIVE).matcher(text);
+        Matcher matcher = Pattern.compile("(?<!\\d)([0-9][0-9\\s,\\.]*?)\\s*(?:€|eur\\b)", Pattern.CASE_INSENSITIVE).matcher(text);
         if (!matcher.find()) return -1;
         try {
             String digits = matcher.group(1).replaceAll("[^0-9]", "");
