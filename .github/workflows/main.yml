@@ -11,9 +11,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip Pomogator project
-        run: unzip -o Pomogator_stage2_source.zip -d project
-
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -26,7 +23,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        working-directory: project/SSLatviaMonitor
+        working-directory: source/SSLatviaMonitor
         run: gradle assembleDebug
 
       - name: Upload APK
