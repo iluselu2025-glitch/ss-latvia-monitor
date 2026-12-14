@@ -1,0 +1,39 @@
+name: Prepare Pomogator signing key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check signing password
+        env:
+          STORE_PASSWORD: ${{ secrets.POMOGATOR_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$STORE_PASSWORD" ]; then
+            echo "Missing repository secret POMOGATOR_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          if [ "${#STORE_PASSWORD}" -lt 16 ]; then
+            echo "Password must contain at least 16 characters"
+            exit 1
+          fi
+      - name: Generate permanent keystore
+        env:
+          STORE_PASSWORD: ${{ secrets.POMOGATOR_KEYSTORE_PASSWORD }}
+        run: |
+          keytool -genkeypair -v \
+            -keystore pomogator-release.p12 \
+            -storetype PKCS12 \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$STORE_PASSWORD" \
+            -alias pomogator \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname "CN=Pomogator, OU=Android, O=Pomogator, L=Tallinn, ST=Harjumaa, C=EE"
+      - name: Upload private keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: pomogator-signing-keystore
+          path: pomogator-release.p12
+          retention-days: 1
