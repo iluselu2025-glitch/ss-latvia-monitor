@@ -155,14 +155,31 @@ public class MonitorService extends Service {
             || lower.contains("без техосмотра") || lower.equals("nav")
             || lower.equals("нет") || lower.contains("не пройден"))
             return InspectionStatus.NO;
-        Matcher date = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\d{2})").matcher(lower);
-        if (!date.find()) return InspectionStatus.UNKNOWN;
+        // SS.COM uses both month/year (02.2027) and full day/month/year
+        // (21.11.2027). Check the full date first so an expired day in the
+        // current month is not incorrectly treated as valid until month-end.
+        Matcher fullDate = Pattern.compile("(0?[1-9]|[12]\\\\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\\\\d{2})").matcher(lower);
         try {
-            int month = Integer.parseInt(date.group(1));
-            int year = Integer.parseInt(date.group(2));
-            Calendar expiry = new GregorianCalendar(year, month - 1, 1);
-            expiry.add(Calendar.MONTH, 1);
-            expiry.add(Calendar.MILLISECOND, -1);
+            Calendar expiry;
+            if (fullDate.find()) {
+                int day = Integer.parseInt(fullDate.group(1));
+                int month = Integer.parseInt(fullDate.group(2));
+                int year = Integer.parseInt(fullDate.group(3));
+                expiry = new GregorianCalendar();
+                expiry.setLenient(false);
+                expiry.clear();
+                expiry.set(year, month - 1, day, 23, 59, 59);
+                expiry.set(Calendar.MILLISECOND, 999);
+                expiry.getTimeInMillis(); // Validate the calendar date.
+            } else {
+                Matcher monthYear = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\\\d{2})").matcher(lower);
+                if (!monthYear.find()) return InspectionStatus.UNKNOWN;
+                int month = Integer.parseInt(monthYear.group(1));
+                int year = Integer.parseInt(monthYear.group(2));
+                expiry = new GregorianCalendar(year, month - 1, 1);
+                expiry.add(Calendar.MONTH, 1);
+                expiry.add(Calendar.MILLISECOND, -1);
+            }
             return System.currentTimeMillis() <= expiry.getTimeInMillis()
                 ? InspectionStatus.YES : InspectionStatus.NO;
         } catch (Exception e) { return InspectionStatus.UNKNOWN; }
