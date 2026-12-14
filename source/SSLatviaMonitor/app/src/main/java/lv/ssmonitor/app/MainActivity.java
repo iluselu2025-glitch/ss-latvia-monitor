@@ -37,6 +37,67 @@ public class MainActivity extends Activity {
         info.setTextSize(16);
         page.addView(info);
 
+        Button start = new Button(this);
+        start.setText("▶ ЗАПУСТИТЬ МОНИТОРИНГ");
+        start.setTextSize(17);
+        start.setOnClickListener(v -> {
+            if (!saveSettings(false)) return;
+            prefs.edit().putBoolean("running", true).apply();
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
+            }
+            Intent i = new Intent(this, MonitorService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            Toast.makeText(this, "Помогатор запущен. Первая проверка началась.", Toast.LENGTH_LONG).show();
+        });
+        page.addView(start);
+
+        Button stop = new Button(this);
+        stop.setText("ОСТАНОВИТЬ МОНИТОРИНГ");
+        stop.setOnClickListener(v -> {
+            prefs.edit().putBoolean("running", false).apply();
+            stopService(new Intent(this, MonitorService.class));
+            Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
+        });
+        page.addView(stop);
+
+        Button testTelegram = new Button(this);
+        testTelegram.setText("ПРОВЕРИТЬ TELEGRAM");
+        testTelegram.setOnClickListener(v -> {
+            String botToken = token.getText().toString().trim();
+            String destination = chatId.getText().toString().trim();
+            if (botToken.isEmpty() || destination.isEmpty()) {
+                Toast.makeText(this, "Сначала укажите токен бота и Chat ID", Toast.LENGTH_LONG).show();
+                return;
+            }
+            saveSettings(false);
+            testTelegram.setEnabled(false);
+            new Thread(() -> {
+                boolean ok = false;
+                String detail = "";
+                try {
+                    org.jsoup.Connection.Response response = org.jsoup.Jsoup.connect(
+                        "https://api.telegram.org/bot" + botToken + "/sendMessage")
+                        .ignoreContentType(true)
+                        .data("chat_id", destination)
+                        .data("text", "✅ Помогатор: тестовое сообщение. Связь с Telegram работает.")
+                        .timeout(15000)
+                        .method(org.jsoup.Connection.Method.POST).execute();
+                    ok = response.statusCode() == 200 && response.body().contains("\\"ok\\":true");
+                    if (!ok) detail = response.body();
+                } catch (Exception e) { detail = e.getMessage() == null ? "Ошибка соединения" : e.getMessage(); }
+                final boolean sent = ok;
+                final String error = detail;
+                runOnUiThread(() -> {
+                    testTelegram.setEnabled(true);
+                    Toast.makeText(this, sent ? "Тестовое сообщение отправлено в Telegram" :
+                        "Telegram не ответил: " + error, Toast.LENGTH_LONG).show();
+                });
+            }).start();
+        });
+        page.addView(testTelegram);
+
         TextView inspectionLabel = new TextView(this);
         inspectionLabel.setText("Технический осмотр:");
         inspectionLabel.setTextSize(16);
@@ -110,28 +171,6 @@ public class MainActivity extends Activity {
         Button save = new Button(this); save.setText("Сохранить настройки");
         save.setOnClickListener(v -> saveSettings(true));
         page.addView(save);
-
-        Button start = new Button(this); start.setText("Запустить мониторинг");
-        start.setOnClickListener(v -> {
-            if (!saveSettings(false)) return;
-            prefs.edit().putBoolean("running", true).apply();
-            if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
-            }
-            Intent i = new Intent(this, MonitorService.class);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-            Toast.makeText(this, "Помогатор запущен. Проверка новых объявлений выполняется по расписанию.", Toast.LENGTH_LONG).show();
-        });
-        page.addView(start);
-
-        Button stop = new Button(this); stop.setText("Остановить мониторинг");
-        stop.setOnClickListener(v -> {
-            prefs.edit().putBoolean("running", false).apply();
-            stopService(new Intent(this, MonitorService.class));
-            Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
-        });
-        page.addView(stop);
 
         TextView note = new TextView(this);
         note.setText("\nПомогатор проверяет новые объявления легковых автомобилей SS.COM и отправляет подходящие варианты в Telegram. При первом запуске текущие объявления запоминаются без рассылки; уведомления приходят о новых объявлениях. Если техосмотр не удалось определить, объявление не попадёт в выборки «есть» или «нет».");
