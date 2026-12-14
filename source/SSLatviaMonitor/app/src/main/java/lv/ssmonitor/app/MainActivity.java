@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
                         .data("text", "✅ Помогатор: тестовое сообщение. Связь с Telegram работает.")
                         .timeout(15000)
                         .method(org.jsoup.Connection.Method.POST).execute();
-                    ok = response.statusCode() == 200 && response.body().contains("\\"ok\\":true");
+                    ok = response.statusCode() == 200 && response.body().contains("\"ok\":true");
                     if (!ok) detail = response.body();
                 } catch (Exception e) { detail = e.getMessage() == null ? "Ошибка соединения" : e.getMessage(); }
                 final boolean sent = ok;
