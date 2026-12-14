@@ -1,6 +1,9 @@
 name: Build Pomogator APK
 
 on:
+  push:
+    branches:
+      - source-inspection
   workflow_dispatch:
 
 jobs:
