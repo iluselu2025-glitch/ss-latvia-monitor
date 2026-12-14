@@ -158,7 +158,7 @@ public class MonitorService extends Service {
         // SS.COM uses both month/year (02.2027) and full day/month/year
         // (21.11.2027). Check the full date first so an expired day in the
         // current month is not incorrectly treated as valid until month-end.
-        Matcher fullDate = Pattern.compile("(0?[1-9]|[12]\\\\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\\\\d{2})").matcher(lower);
+        Matcher fullDate = Pattern.compile("(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\\d{2})").matcher(lower);
         try {
             Calendar expiry;
             if (fullDate.find()) {
@@ -172,7 +172,7 @@ public class MonitorService extends Service {
                 expiry.set(Calendar.MILLISECOND, 999);
                 expiry.getTimeInMillis(); // Validate the calendar date.
             } else {
-                Matcher monthYear = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\\\d{2})").matcher(lower);
+                Matcher monthYear = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\d{2})").matcher(lower);
                 if (!monthYear.find()) return InspectionStatus.UNKNOWN;
                 int month = Integer.parseInt(monthYear.group(1));
                 int year = Integer.parseInt(monthYear.group(2));
