@@ -10,7 +10,10 @@ android {
     defaultConfig {
         applicationId 'lv.ssmonitor.pomogator2'
         minSdk 26
-        targetSdk 35
+        // Keep targetSdk at 34: Android 15 applies a six-hour cap to dataSync
+        // foreground services only when the app targets API 35 or higher.
+        // This sideloaded app relies on a long-running user-started monitor.
+        targetSdk 34
         versionCode automaticVersionCode
         versionName "1.4.${ciBuildNumber ?: '0'}"
     }
