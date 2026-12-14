@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
 
         Button start = new Button(this); start.setText("Запустить мониторинг");
         start.setOnClickListener(v -> {
-            saveSettings(false);
+            if (!saveSettings(false)) return;
             prefs.edit().putBoolean("running", true).apply();
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -140,18 +140,18 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void saveSettings(boolean showToast) {
+    private boolean saveSettings(boolean showToast) {
         String min = minPrice.getText().toString().trim();
         String max = maxPrice.getText().toString().trim();
         if (!min.isEmpty() && !max.isEmpty()) {
             try {
                 if (Long.parseLong(min) > Long.parseLong(max)) {
                     Toast.makeText(this, "Минимальная цена не может быть выше максимальной", Toast.LENGTH_LONG).show();
-                    return;
+                    return false;
                 }
             } catch (NumberFormatException e) {
                 Toast.makeText(this, "Проверьте диапазон цены", Toast.LENGTH_LONG).show();
-                return;
+                return false;
             }
         }
         String inspection = inspectionYes.isChecked() ? "yes" : inspectionNo.isChecked() ? "no" : "all";
@@ -163,5 +163,6 @@ public class MainActivity extends Activity {
             .putString("chat_id", chatId.getText().toString().trim())
             .apply();
         if (showToast) Toast.makeText(this, "Настройки сохранены на телефоне", Toast.LENGTH_SHORT).show();
+        return true;
     }
 }
