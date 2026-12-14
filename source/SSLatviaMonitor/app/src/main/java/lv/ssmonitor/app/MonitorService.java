@@ -72,15 +72,25 @@ public class MonitorService extends Service {
             if (car == null) continue;
 
             String inspection = prefs.getString("inspection", "all");
-            if ("yes".equals(inspection) && car.inspectionStatus != InspectionStatus.YES) continue;
-            if ("no".equals(inspection) && car.inspectionStatus != InspectionStatus.NO) continue;
+            boolean matchesInspection =
+                !("yes".equals(inspection) && car.inspectionStatus != InspectionStatus.YES) &&
+                !("no".equals(inspection) && car.inspectionStatus != InspectionStatus.NO);
 
             String minText = prefs.getString("min_price", "");
             String maxText = prefs.getString("max_price", "");
+            boolean matchesPrice = true;
             if (car.price >= 0) {
-                if (!minText.isEmpty() && car.price < parseLong(minText)) continue;
-                if (!maxText.isEmpty() && car.price > parseLong(maxText)) continue;
+                if (!minText.isEmpty() && car.price < parseLong(minText)) matchesPrice = false;
+                if (!maxText.isEmpty() && car.price > parseLong(maxText)) matchesPrice = false;
             } else if (!minText.isEmpty() || !maxText.isEmpty()) {
+                matchesPrice = false;
+            }
+
+            // Remember listings that were checked but did not match, so they are not
+            // downloaded again on every scan. Keep matching listings unseen if
+            // Telegram credentials are missing or delivery fails, allowing retry.
+            if (!matchesInspection || !matchesPrice) {
+                updatedSeen.add(id);
                 continue;
             }
 
