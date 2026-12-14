@@ -17,7 +17,6 @@ public class MonitorService extends Service {
     private ExecutorService worker;
     private static final String CHANNEL = "ss_monitor";
     private static final String FEED_URL = "https://www.ss.com/ru/transport/cars/sell/rss/";
-    private static final int MAX_ITEMS_PER_SCAN = 40;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -53,10 +52,10 @@ public class MonitorService extends Service {
         Set<String> seen = new HashSet<>(prefs.getStringSet("seen_ads", new HashSet<>()));
         boolean initialized = prefs.getBoolean("feed_initialized", false);
         Set<String> updatedSeen = new HashSet<>(seen);
-        int checked = 0;
-
+        // Process the complete RSS snapshot. On the first run every currently
+        // visible listing must be recorded before initialization is marked done;
+        // otherwise older items beyond an arbitrary cap could be sent as new later.
         for (Element item : items) {
-            if (checked++ >= MAX_ITEMS_PER_SCAN) break;
             String link = item.selectFirst("link") != null ? item.selectFirst("link").text().trim() : "";
             String id = item.selectFirst("guid") != null ? item.selectFirst("guid").text().trim() : link;
             if (id.isEmpty()) id = link;
