@@ -32,27 +32,41 @@ public class MonitorService extends Service {
     private long nextDelayMillis() {
         Calendar c = Calendar.getInstance();
         int hour = c.get(Calendar.HOUR_OF_DAY);
-        int minute = c.get(Calendar.MINUTE);
-        int second = c.get(Calendar.SECOND);
-        int nowSeconds = hour * 3600 + minute * 60 + second;
-        int periodStart;
-        int intervalSeconds;
+        int nowSeconds = hour * 3600
+            + c.get(Calendar.MINUTE) * 60
+            + c.get(Calendar.SECOND);
+
+        final int dayStart = 7 * 3600;
+        final int eveningStart = 19 * 3600;
+        final int nightStart = 21 * 3600;
+        final int dayLength = 12 * 3600;
+        final int eveningLength = 2 * 3600;
+        final int nightLength = 10 * 3600;
+
+        int elapsed;
+        int interval;
+        int windowLength;
         if (hour >= 7 && hour < 19) {
-            periodStart = 7 * 3600;
-            intervalSeconds = 10 * 60;
-        } else if (hour >= 19 && hour < 23) {
-            periodStart = 19 * 3600;
-            intervalSeconds = 2 * 3600;
+            elapsed = nowSeconds - dayStart;
+            interval = 10 * 60;
+            windowLength = dayLength;
+        } else if (hour >= 19 && hour < 21) {
+            elapsed = nowSeconds - eveningStart;
+            interval = 2 * 3600;
+            windowLength = eveningLength;
         } else {
-            periodStart = 23 * 3600;
-            intervalSeconds = 4 * 3600;
+            elapsed = nowSeconds >= nightStart
+                ? nowSeconds - nightStart
+                : (24 * 3600 - nightStart) + nowSeconds;
+            interval = 4 * 3600;
+            windowLength = nightLength;
         }
-        int elapsed = nowSeconds >= periodStart
-            ? nowSeconds - periodStart
-            : (24 * 3600 - periodStart) + nowSeconds;
-        int nextElapsed = ((elapsed / intervalSeconds) + 1) * intervalSeconds;
-        int waitSeconds = nextElapsed - elapsed;
-        return waitSeconds * 1000L;
+
+        int nextElapsed = Math.min(
+            ((elapsed / interval) + 1) * interval,
+            windowLength
+        );
+        return (nextElapsed - elapsed) * 1000L;
     }
 
     private void createChannel() {
