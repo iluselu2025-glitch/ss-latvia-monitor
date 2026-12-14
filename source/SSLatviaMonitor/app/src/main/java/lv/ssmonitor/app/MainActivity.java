@@ -6,6 +6,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -16,31 +18,60 @@ public class MainActivity extends Activity {
     SharedPreferences prefs;
     private boolean updatingInspection = false;
 
+    private static final int INK = 0xFF2C1B12;
+    private static final int CREAM = 0xFFFFF1D9;
+    private static final int MUTED = 0xFFBFA58A;
+    private static final int GOLD = 0xFFE7B45C;
+    private LinearLayout page;
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        getWindow().setStatusBarColor(0xFF17100C);
+        getWindow().setNavigationBarColor(0xFF17100C);
 
         ScrollView scroll = new ScrollView(this);
-        LinearLayout page = new LinearLayout(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(0xFF24170F);
+        page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(24, 28, 24, 28);
-        page.setBackgroundColor(0xFF3B2418);
+        page.setPadding(dp(18), dp(18), dp(18), dp(28));
         scroll.addView(page);
 
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(dp(18), dp(24), dp(18), dp(22));
+        hero.setBackground(panelBackground(0xFF392519, 0xFF8F6036, 24));
+        add(hero, page, 0, 0, 0, 16);
+
+        TextView emblem = new TextView(this);
+        emblem.setText("🔧  ⚒");
+        emblem.setTextSize(34);
+        emblem.setGravity(Gravity.CENTER);
+        hero.addView(emblem);
+
         TextView title = new TextView(this);
-        title.setText("Помогатор");
-        title.setTextSize(30); title.setTextColor(0xFFFFE6B8); title.setTypeface(null, android.graphics.Typeface.BOLD); title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 12, 0, 18);
-        page.addView(title);
+        title.setText("ПОМОГАТОР");
+        title.setTextSize(27);
+        title.setLetterSpacing(0.10f);
+        title.setTextColor(0xFFFFD98D);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(8), 0, dp(3));
+        hero.addView(title);
 
-        TextView info = new TextView(this);
-        info.setText("\nПоиск легковых автомобилей по всей Латвии на SS.COM\n\nНастройки поиска:");
-        info.setTextSize(16); info.setTextColor(0xFFFFE6C7); info.setPadding(14, 14, 14, 18);
-        page.addView(info);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("ПОИСК АВТОМОБИЛЕЙ • ЛАТВИЯ");
+        subtitle.setTextSize(11);
+        subtitle.setLetterSpacing(0.08f);
+        subtitle.setTextColor(0xFFE2C5A0);
+        subtitle.setGravity(Gravity.CENTER);
+        hero.addView(subtitle);
 
-        Button start = new Button(this);
-        start.setText("▶ ЗАПУСТИТЬ МОНИТОРИНГ");
-        start.setTextSize(17);
+        sectionHeading(page, "УПРАВЛЕНИЕ");
+        LinearLayout actions = card(page);
+        Button start = button("▶  Запустить мониторинг", true);
         start.setOnClickListener(v -> {
             if (!saveSettings(false)) return;
             prefs.edit().putBoolean("running", true).apply();
@@ -52,67 +83,32 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
             Toast.makeText(this, "Помогатор запущен. Первая проверка началась.", Toast.LENGTH_LONG).show();
         });
-        styleButton(start, true); page.addView(start);
+        actions.addView(start);
 
-        Button stop = new Button(this);
-        stop.setText("ОСТАНОВИТЬ МОНИТОРИНГ");
+        Button stop = button("■  Остановить мониторинг", false);
         stop.setOnClickListener(v -> {
             prefs.edit().putBoolean("running", false).apply();
             stopService(new Intent(this, MonitorService.class));
             Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
         });
-        styleButton(stop, false); page.addView(stop);
+        actions.addView(stop);
 
-        Button testTelegram = new Button(this);
-        testTelegram.setText("ПРОВЕРИТЬ TELEGRAM");
-        testTelegram.setOnClickListener(v -> {
-            String botToken = token.getText().toString().trim();
-            String destination = chatId.getText().toString().trim();
-            if (botToken.isEmpty() || destination.isEmpty()) {
-                Toast.makeText(this, "Сначала укажите токен бота и Chat ID", Toast.LENGTH_LONG).show();
-                return;
-            }
-            saveSettings(false);
-            testTelegram.setEnabled(false);
-            new Thread(() -> {
-                boolean ok = false;
-                String detail = "";
-                try {
-                    org.jsoup.Connection.Response response = org.jsoup.Jsoup.connect(
-                        "https://api.telegram.org/bot" + botToken + "/sendMessage")
-                        .ignoreContentType(true)
-                        .data("chat_id", destination)
-                        .data("text", "✅ Помогатор: тестовое сообщение. Связь с Telegram работает.")
-                        .timeout(15000)
-                        .method(org.jsoup.Connection.Method.POST).execute();
-                    ok = response.statusCode() == 200 && response.body().contains("\"ok\":true");
-                    if (!ok) detail = response.body();
-                } catch (Exception e) { detail = e.getMessage() == null ? "Ошибка соединения" : e.getMessage(); }
-                final boolean sent = ok;
-                final String error = detail;
-                runOnUiThread(() -> {
-                    testTelegram.setEnabled(true);
-                    Toast.makeText(this, sent ? "Тестовое сообщение отправлено в Telegram" :
-                        "Telegram не ответил: " + error, Toast.LENGTH_LONG).show();
-                });
-            }).start();
-        });
-        styleButton(testTelegram, false); page.addView(testTelegram);
+        Button testTelegram = button("➤  Проверить Telegram", false);
+        testTelegram.setOnClickListener(v -> testTelegram(testTelegram));
+        actions.addView(testTelegram);
 
-        TextView inspectionLabel = new TextView(this);
-        inspectionLabel.setText("Технический осмотр:");
-        inspectionLabel.setTextSize(16); inspectionLabel.setTextColor(0xFFFFE6B8); inspectionLabel.setPadding(4, 18, 4, 8);
-        page.addView(inspectionLabel);
+        sectionHeading(page, "ФИЛЬТРЫ ПОИСКА");
+        LinearLayout inspectionCard = card(page);
+        label(inspectionCard, "Технический осмотр");
+        TextView inspectionHint = smallText("Выбери один вариант. Повторное нажатие снимает фильтр.");
+        inspectionCard.addView(inspectionHint);
 
-        inspectionYes = new CheckBox(this);
-        inspectionYes.setText("Есть действующий техосмотр");
+        inspectionYes = check("Есть действующий техосмотр");
         inspectionYes.setChecked(prefs.getString("inspection", "all").equals("yes"));
-        inspectionYes.setTextColor(0xFFFFE6C7); page.addView(inspectionYes);
-
-        inspectionNo = new CheckBox(this);
-        inspectionNo.setText("Нет действующего техосмотра");
+        inspectionCard.addView(inspectionYes);
+        inspectionNo = check("Нет действующего техосмотра");
         inspectionNo.setChecked(prefs.getString("inspection", "all").equals("no"));
-        inspectionNo.setTextColor(0xFFFFE6C7); page.addView(inspectionNo);
+        inspectionCard.addView(inspectionNo);
 
         inspectionYes.setOnCheckedChangeListener((button, checked) -> {
             if (updatingInspection) return;
@@ -127,90 +123,171 @@ public class MainActivity extends Activity {
             updatingInspection = false;
         });
 
-        TextView priceLabel = new TextView(this);
-        priceLabel.setText("Цена автомобиля (€):");
-        priceLabel.setTextSize(16); priceLabel.setTextColor(0xFFFFE6B8);
-        priceLabel.setPadding(0, 16, 0, 4);
-        page.addView(priceLabel);
+        sectionHeading(page, "ЦЕНОВОЙ ДИАПАЗОН");
+        LinearLayout priceCard = card(page);
+        label(priceCard, "Цена автомобиля (€)");
+        TextView priceHint = smallText("Можно заполнить только одно поле или оставить оба пустыми.");
+        priceCard.addView(priceHint);
+        minPrice = input("Минимальная цена, €", prefs.getString("min_price", ""), android.text.InputType.TYPE_CLASS_NUMBER);
+        priceCard.addView(minPrice);
+        maxPrice = input("Максимальная цена, €", prefs.getString("max_price", ""), android.text.InputType.TYPE_CLASS_NUMBER);
+        priceCard.addView(maxPrice);
 
-        minPrice = new EditText(this);
-        minPrice.setSingleLine(true);
-        minPrice.setHint("От (€) — минимальная цена");
-        minPrice.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        minPrice.setText(prefs.getString("min_price", ""));
-        styleInput(minPrice); page.addView(minPrice);
-
-        maxPrice = new EditText(this);
-        maxPrice.setSingleLine(true);
-        maxPrice.setHint("До (€) — максимальная цена");
-        maxPrice.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        maxPrice.setText(prefs.getString("max_price", ""));
-        styleInput(maxPrice); page.addView(maxPrice);
-
-        TextView priceNote = new TextView(this);
-        priceNote.setText("Оба поля можно оставить пустыми. Можно указать только минимальную или только максимальную цену.");
-        priceNote.setTextSize(12); priceNote.setTextColor(0xFFE9D0B0);
-        page.addView(priceNote);
-
-        TextView tokenLabel = new TextView(this);
-        tokenLabel.setText("\nТокен Telegram-бота (вводить только здесь):");
-        page.addView(tokenLabel);
-        token = new EditText(this);
-        token.setSingleLine(true); token.setHint("Токен от BotFather");
-        token.setInputType(129);
-        token.setText(prefs.getString("token", ""));
-        styleInput(token); page.addView(token);
-
-        TextView chatLabel = new TextView(this);
-        chatLabel.setText("Telegram Chat ID:"); chatLabel.setTextColor(0xFFFFE6B8);
-        page.addView(chatLabel);
-        chatId = new EditText(this);
-        chatId.setSingleLine(true); chatId.setHint("Числовой Chat ID Telegram");
-        chatId.setText(prefs.getString("chat_id", ""));
-        styleInput(chatId); page.addView(chatId);
-
-        Button save = new Button(this); save.setText("Сохранить настройки");
+        sectionHeading(page, "УВЕДОМЛЕНИЯ");
+        LinearLayout telegramCard = card(page);
+        label(telegramCard, "Подключение Telegram");
+        telegramCard.addView(smallText("Данные сохраняются на этом телефоне и используются для отправки найденных объявлений."));
+        token = input("Токен бота от BotFather", prefs.getString("token", ""), 129);
+        telegramCard.addView(token);
+        chatId = input("Telegram Chat ID", prefs.getString("chat_id", ""), android.text.InputType.TYPE_CLASS_TEXT);
+        telegramCard.addView(chatId);
+        Button save = button("Сохранить настройки", true);
         save.setOnClickListener(v -> saveSettings(true));
-        styleButton(save, true); page.addView(save);
+        telegramCard.addView(save);
 
-        TextView note = new TextView(this);
-        note.setText("\nПомогатор проверяет новые объявления легковых автомобилей SS.COM и отправляет подходящие варианты в Telegram. При первом запуске текущие объявления запоминаются без рассылки; уведомления приходят о новых объявлениях. Если техосмотр не удалось определить, объявление не попадёт в выборки «есть» или «нет».");
-        note.setTextSize(13); note.setTextColor(0xFFE9D0B0); note.setPadding(8, 18, 8, 8);
-        page.addView(note);
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(8), dp(18), dp(8), dp(4));
+        TextView note = smallText("Помогатор отслеживает новые объявления легковых автомобилей на SS.COM. При первом запуске текущие объявления запоминаются без массовой рассылки. Если статус техосмотра неизвестен, объявление не попадёт в фильтры «есть» или «нет».");
+        note.setGravity(Gravity.CENTER);
+        footer.addView(note);
+        page.addView(footer);
         setContentView(scroll);
     }
 
-
-    private void styleButton(Button button, boolean primary) {
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            primary ? new int[]{0xFFE9B65E, 0xFF9B5B2C} : new int[]{0xFF9A6946, 0xFF593522});
-        bg.setCornerRadius(22);
-        bg.setStroke(2, primary ? 0xFFFFD98A : 0xFFC18A58);
-        button.setBackground(bg);
-        button.setTextColor(primary ? 0xFF2D190F : 0xFFFFF0D8);
-        button.setTypeface(null, android.graphics.Typeface.BOLD);
-        button.setPadding(12, 14, 12, 14);
-        button.setAllCaps(false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 7, 0, 7);
-        button.setLayoutParams(lp);
+    private void testTelegram(Button button) {
+        String botToken = token.getText().toString().trim();
+        String destination = chatId.getText().toString().trim();
+        if (botToken.isEmpty() || destination.isEmpty()) {
+            Toast.makeText(this, "Сначала укажите токен бота и Chat ID", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!saveSettings(false)) return;
+        button.setEnabled(false);
+        new Thread(() -> {
+            boolean ok = false;
+            String detail = "";
+            try {
+                org.jsoup.Connection.Response response = org.jsoup.Jsoup.connect(
+                    "https://api.telegram.org/bot" + botToken + "/sendMessage")
+                    .ignoreContentType(true)
+                    .data("chat_id", destination)
+                    .data("text", "✅ Помогатор: тестовое сообщение. Связь с Telegram работает.")
+                    .timeout(15000)
+                    .method(org.jsoup.Connection.Method.POST).execute();
+                ok = response.statusCode() == 200 && response.body().contains("\"ok\":true");
+                if (!ok) detail = response.body();
+            } catch (Exception e) { detail = e.getMessage() == null ? "Ошибка соединения" : e.getMessage(); }
+            final boolean sent = ok;
+            final String error = detail;
+            runOnUiThread(() -> {
+                button.setEnabled(true);
+                Toast.makeText(this, sent ? "Тестовое сообщение отправлено в Telegram" :
+                    "Telegram не ответил: " + error, Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
-    private void styleInput(EditText field) {
-        field.setTextColor(0xFF3A2519);
+    private LinearLayout card(LinearLayout parent) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(15), dp(16), dp(15));
+        box.setBackground(panelBackground(0xFF3A281C, 0xFF705039, 20));
+        add(box, parent, 0, 0, 0, 4);
+        return box;
+    }
+
+    private void sectionHeading(LinearLayout parent, String text) {
+        TextView heading = new TextView(this);
+        heading.setText(text);
+        heading.setTextSize(12);
+        heading.setLetterSpacing(0.13f);
+        heading.setTextColor(0xFFE8B967);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setPadding(dp(5), dp(10), dp(5), dp(9));
+        parent.addView(heading);
+    }
+
+    private void label(LinearLayout parent, String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(17);
+        view.setTextColor(0xFFFFE6BE);
+        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setPadding(0, 0, 0, dp(5));
+        parent.addView(view);
+    }
+
+    private TextView smallText(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(12);
+        view.setTextColor(MUTED);
+        view.setPadding(0, dp(2), 0, dp(8));
+        return view;
+    }
+
+    private CheckBox check(String text) {
+        CheckBox box = new CheckBox(this);
+        box.setText(text);
+        box.setTextSize(14);
+        box.setTextColor(CREAM);
+        box.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        box.setPadding(0, dp(3), 0, dp(3));
+        return box;
+    }
+
+    private EditText input(String hint, String value, int type) {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setTextSize(15);
+        field.setHint(hint);
+        field.setInputType(type);
+        field.setText(value);
+        field.setTextColor(INK);
         field.setHintTextColor(0xFF8A7564);
-        field.setPadding(16, 12, 16, 12);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFFFFF1DC);
-        bg.setCornerRadius(14);
-        bg.setStroke(2, 0xFFB77B45);
-        field.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 5, 0, 10);
+        field.setPadding(dp(14), dp(11), dp(14), dp(11));
+        field.setBackground(panelBackground(0xFFFFF2DF, 0xFFC18A50, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(6), 0, dp(7));
         field.setLayoutParams(lp);
+        return field;
+    }
+
+    private Button button(String text, boolean primary) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(14);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setTextColor(primary ? 0xFF2C1B10 : CREAM);
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b.setBackground(panelBackground(primary ? 0xFFE8B45D : 0xFF68452D,
+            primary ? 0xFFFFD98D : 0xFFB78350, 15));
+        b.setMinHeight(dp(52));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(5), 0, dp(5));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private GradientDrawable panelBackground(int color, int stroke, int radius) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(radius));
+        bg.setStroke(dp(1), stroke);
+        return bg;
+    }
+
+    private void add(View child, LinearLayout parent, int left, int top, int right, int bottom) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(dp(left), dp(top), dp(right), dp(bottom));
+        parent.addView(child, lp);
+    }
+
+    private int dp(int value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private boolean saveSettings(boolean showToast) {
