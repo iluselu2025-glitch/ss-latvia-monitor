@@ -2,6 +2,8 @@ name: Prepare Pomogator signing key
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ source-inspection ]
 
 jobs:
   prepare:
