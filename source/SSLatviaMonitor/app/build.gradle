@@ -1,9 +1,9 @@
-def ciBuildNumber = System.getenv('GITHUB_RUN_NUMBER')
-def automaticVersionCode = ciBuildNumber?.isInteger() ? 10000 + ciBuildNumber.toInteger() : 5
-
 plugins {
     id 'com.android.application'
 }
+
+def ciBuildNumber = System.getenv('GITHUB_RUN_NUMBER')
+def automaticVersionCode = ciBuildNumber?.isInteger() ? 10000 + ciBuildNumber.toInteger() : 5
 android {
     namespace 'lv.ssmonitor.app'
     compileSdk 35
