@@ -110,14 +110,30 @@ public class MonitorService extends Service {
         try {
             Document page = Jsoup.connect(link).userAgent("Mozilla/5.0 (compatible; Pomogator/1.0)")
                 .timeout(20000).get();
-            String pageText = page.text();
-            InspectionStatus status = parseInspection(pageText);
-            Matcher priceMatcher = Pattern.compile("(?<!\\d)([0-9][0-9 ,]*)\\s*€").matcher(description + " " + pageText);
+            InspectionStatus status = InspectionStatus.UNKNOWN;
             int price = -1;
-            if (priceMatcher.find()) {
-                try { price = Integer.parseInt(priceMatcher.group(1).replaceAll("[^0-9]", "")); }
-                catch (Exception ignored) {}
+
+            // SS.COM publishes these values as labelled rows. Read the value cell
+            // belonging to the label instead of searching unrelated page text.
+            for (Element row : page.select("tr")) {
+                List<Element> cells = row.select("td");
+                if (cells.size() < 2) continue;
+                String label = cells.get(0).text().toLowerCase(Locale.ROOT).replace(':', ' ').trim();
+                String value = cells.get(1).text().trim();
+                if (label.contains("tehnisk") && label.contains("apskat")
+                    || label.contains("техосмотр")) {
+                    status = parseInspectionValue(value);
+                }
+                if ((label.equals("cena") || label.equals("цена") || label.startsWith("cena ")
+                    || label.startsWith("цена ")) && price < 0) {
+                    price = parsePrice(value);
+                }
             }
+
+            // RSS descriptions sometimes contain a price, but avoid scanning the
+            // whole page where unrelated euro amounts may appear.
+            if (price < 0) price = parsePrice(description);
+            if (status == InspectionStatus.UNKNOWN) status = parseInspection(page.text());
             return new CarInfo(title, link, price, status);
         } catch (Exception e) {
             android.util.Log.w("Pomogator", "Cannot read listing " + link, e);
@@ -125,16 +141,21 @@ public class MonitorService extends Service {
         }
     }
 
-    private InspectionStatus parseInspection(String text) {
-        String lower = text.toLowerCase(Locale.ROOT);
-        int label = lower.indexOf("tehniskā apskate");
-        if (label < 0) label = lower.indexOf("tehniska apskate");
-        if (label < 0) label = lower.indexOf("техосмотр");
-        if (label < 0) return InspectionStatus.UNKNOWN;
-        String part = lower.substring(label, Math.min(lower.length(), label + 180));
-        if (part.contains("bez apskates") || part.contains("nav apskates") || part.contains("без техосмотра"))
+    private int parsePrice(String text) {
+        Matcher matcher = Pattern.compile("(?<!\\d)([0-9][0-9 ,]*)\\s*€").matcher(text);
+        if (!matcher.find()) return -1;
+        try { return Integer.parseInt(matcher.group(1).replaceAll("[^0-9]", "")); }
+        catch (Exception e) { return -1; }
+    }
+
+    private InspectionStatus parseInspectionValue(String value) {
+        String lower = value.toLowerCase(Locale.ROOT).trim();
+        if (lower.isEmpty()) return InspectionStatus.UNKNOWN;
+        if (lower.contains("bez apskates") || lower.contains("nav apskates")
+            || lower.contains("без техосмотра") || lower.equals("nav")
+            || lower.equals("нет") || lower.contains("не пройден"))
             return InspectionStatus.NO;
-        Matcher date = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\d{2})").matcher(part);
+        Matcher date = Pattern.compile("(0?[1-9]|1[0-2])[./-](20\\d{2})").matcher(lower);
         if (!date.find()) return InspectionStatus.UNKNOWN;
         try {
             int month = Integer.parseInt(date.group(1));
@@ -145,6 +166,16 @@ public class MonitorService extends Service {
             return System.currentTimeMillis() <= expiry.getTimeInMillis()
                 ? InspectionStatus.YES : InspectionStatus.NO;
         } catch (Exception e) { return InspectionStatus.UNKNOWN; }
+    }
+
+    private InspectionStatus parseInspection(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        int label = lower.indexOf("tehniskā apskate");
+        if (label < 0) label = lower.indexOf("tehniska apskate");
+        if (label < 0) label = lower.indexOf("техосмотр");
+        if (label < 0) return InspectionStatus.UNKNOWN;
+        String part = lower.substring(label, Math.min(lower.length(), label + 180));
+        return parseInspectionValue(part);
     }
 
     private boolean sendTelegram(String token, String chatId, String message) {
