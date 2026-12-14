@@ -1,0 +1,167 @@
+package lv.ssmonitor.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+
+public class MainActivity extends Activity {
+    EditText token, chatId, minPrice, maxPrice;
+    CheckBox inspectionYes, inspectionNo;
+    SharedPreferences prefs;
+    private boolean updatingInspection = false;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("settings", MODE_PRIVATE);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(32, 36, 32, 24);
+        page.setBackgroundColor(0xFFF7F7F7);
+        scroll.addView(page);
+
+        TextView title = new TextView(this);
+        title.setText("Помогатор");
+        title.setTextSize(25); title.setGravity(Gravity.CENTER);
+        page.addView(title);
+
+        TextView info = new TextView(this);
+        info.setText("\nПоиск легковых автомобилей по всей Латвии на SS.COM\n\nНастройки поиска:");
+        info.setTextSize(16);
+        page.addView(info);
+
+        TextView inspectionLabel = new TextView(this);
+        inspectionLabel.setText("Технический осмотр:");
+        inspectionLabel.setTextSize(16);
+        page.addView(inspectionLabel);
+
+        inspectionYes = new CheckBox(this);
+        inspectionYes.setText("Есть действующий техосмотр");
+        inspectionYes.setChecked(prefs.getString("inspection", "all").equals("yes"));
+        page.addView(inspectionYes);
+
+        inspectionNo = new CheckBox(this);
+        inspectionNo.setText("Нет действующего техосмотра");
+        inspectionNo.setChecked(prefs.getString("inspection", "all").equals("no"));
+        page.addView(inspectionNo);
+
+        inspectionYes.setOnCheckedChangeListener((button, checked) -> {
+            if (updatingInspection) return;
+            updatingInspection = true;
+            if (checked) inspectionNo.setChecked(false);
+            updatingInspection = false;
+        });
+        inspectionNo.setOnCheckedChangeListener((button, checked) -> {
+            if (updatingInspection) return;
+            updatingInspection = true;
+            if (checked) inspectionYes.setChecked(false);
+            updatingInspection = false;
+        });
+
+        TextView priceLabel = new TextView(this);
+        priceLabel.setText("Цена автомобиля (€):");
+        priceLabel.setTextSize(16);
+        priceLabel.setPadding(0, 16, 0, 4);
+        page.addView(priceLabel);
+
+        minPrice = new EditText(this);
+        minPrice.setSingleLine(true);
+        minPrice.setHint("От (€) — минимальная цена");
+        minPrice.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        minPrice.setText(prefs.getString("min_price", ""));
+        page.addView(minPrice);
+
+        maxPrice = new EditText(this);
+        maxPrice.setSingleLine(true);
+        maxPrice.setHint("До (€) — максимальная цена");
+        maxPrice.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        maxPrice.setText(prefs.getString("max_price", ""));
+        page.addView(maxPrice);
+
+        TextView priceNote = new TextView(this);
+        priceNote.setText("Оба поля можно оставить пустыми. Можно указать только минимальную или только максимальную цену.");
+        priceNote.setTextSize(12);
+        page.addView(priceNote);
+
+        TextView tokenLabel = new TextView(this);
+        tokenLabel.setText("\nТокен Telegram-бота (вводить только здесь):");
+        page.addView(tokenLabel);
+        token = new EditText(this);
+        token.setSingleLine(true); token.setHint("Токен от BotFather");
+        token.setInputType(129);
+        token.setText(prefs.getString("token", ""));
+        page.addView(token);
+
+        TextView chatLabel = new TextView(this);
+        chatLabel.setText("Telegram Chat ID:");
+        page.addView(chatLabel);
+        chatId = new EditText(this);
+        chatId.setSingleLine(true); chatId.setHint("Будет добавлено на следующем этапе");
+        chatId.setText(prefs.getString("chat_id", ""));
+        page.addView(chatId);
+
+        Button save = new Button(this); save.setText("Сохранить настройки");
+        save.setOnClickListener(v -> saveSettings(true));
+        page.addView(save);
+
+        Button start = new Button(this); start.setText("Запустить мониторинг");
+        start.setOnClickListener(v -> {
+            saveSettings(false);
+            prefs.edit().putBoolean("running", true).apply();
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
+            }
+            Intent i = new Intent(this, MonitorService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            Toast.makeText(this, "Настройки сохранены. Подключение реального поиска ещё в разработке.", Toast.LENGTH_LONG).show();
+        });
+        page.addView(start);
+
+        Button stop = new Button(this); stop.setText("Остановить мониторинг");
+        stop.setOnClickListener(v -> {
+            prefs.edit().putBoolean("running", false).apply();
+            stopService(new Intent(this, MonitorService.class));
+            Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
+        });
+        page.addView(stop);
+
+        TextView note = new TextView(this);
+        note.setText("\nВнимание: экран настроек подготовлен. Получение объявлений с SS.COM, проверка даты техосмотра и применение фильтров к результатам пока не подключены.");
+        note.setTextSize(13);
+        page.addView(note);
+        setContentView(scroll);
+    }
+
+    private void saveSettings(boolean showToast) {
+        String min = minPrice.getText().toString().trim();
+        String max = maxPrice.getText().toString().trim();
+        if (!min.isEmpty() && !max.isEmpty()) {
+            try {
+                if (Long.parseLong(min) > Long.parseLong(max)) {
+                    Toast.makeText(this, "Минимальная цена не может быть выше максимальной", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                Toast.makeText(this, "Проверьте диапазон цены", Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+        String inspection = inspectionYes.isChecked() ? "yes" : inspectionNo.isChecked() ? "no" : "all";
+        prefs.edit()
+            .putString("inspection", inspection)
+            .putString("min_price", min)
+            .putString("max_price", max)
+            .putString("token", token.getText().toString().trim())
+            .putString("chat_id", chatId.getText().toString().trim())
+            .apply();
+        if (showToast) Toast.makeText(this, "Настройки сохранены на телефоне", Toast.LENGTH_SHORT).show();
+    }
+}
