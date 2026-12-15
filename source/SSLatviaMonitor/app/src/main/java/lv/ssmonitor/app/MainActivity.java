@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = 0xFFBFA58A;
     private static final int GOLD = 0xFFE7B45C;
     private LinearLayout page;
+    private Button startButton, stopButton;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -71,10 +72,13 @@ public class MainActivity extends Activity {
 
         sectionHeading(page, "УПРАВЛЕНИЕ");
         LinearLayout actions = card(page);
-        Button start = button("▶  Запустить мониторинг", true);
-        start.setOnClickListener(v -> {
+        startButton = button("▶  Запустить мониторинг", true);
+        stopButton = button("■  Остановить мониторинг", false);
+        updateMonitoringButtons();
+        startButton.setOnClickListener(v -> {
             if (!saveSettings(false)) return;
             prefs.edit().putBoolean("running", true).apply();
+            updateMonitoringButtons();
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
@@ -83,15 +87,15 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
             Toast.makeText(this, "Помогатор запущен. Первая проверка началась.", Toast.LENGTH_LONG).show();
         });
-        actions.addView(start);
+        actions.addView(startButton);
 
-        Button stop = button("■  Остановить мониторинг", false);
-        stop.setOnClickListener(v -> {
+        stopButton.setOnClickListener(v -> {
             prefs.edit().putBoolean("running", false).apply();
+            updateMonitoringButtons();
             stopService(new Intent(this, MonitorService.class));
             Toast.makeText(this, "Мониторинг остановлен", Toast.LENGTH_SHORT).show();
         });
-        actions.addView(stop);
+        actions.addView(stopButton);
 
         Button testTelegram = button("➤  Проверить Telegram", false);
         testTelegram.setOnClickListener(v -> testTelegram(testTelegram));
@@ -154,6 +158,29 @@ public class MainActivity extends Activity {
         footer.addView(note);
         page.addView(footer);
         setContentView(scroll);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updateMonitoringButtons();
+    }
+
+    private void updateMonitoringButtons() {
+        if (startButton == null || stopButton == null || prefs == null) return;
+        boolean running = prefs.getBoolean("running", false);
+        styleMonitoringButton(startButton, !running);
+        styleMonitoringButton(stopButton, running);
+    }
+
+    private void styleMonitoringButton(Button button, boolean active) {
+        int normal = active ? 0xFFE8B45D : 0xFF68452D;
+        int pressed = active ? 0xFFFFD98D : 0xFF8A6245;
+        int stroke = active ? 0xFFFFD98D : 0xFFB78350;
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, panelBackground(pressed, stroke, 15));
+        states.addState(new int[]{}, panelBackground(normal, stroke, 15));
+        button.setBackground(states);
+        button.setTextColor(active ? 0xFF2C1B10 : CREAM);
     }
 
     private void testTelegram(Button button) {
