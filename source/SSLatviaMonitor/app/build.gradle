@@ -8,7 +8,8 @@ android {
     namespace 'lv.ssmonitor.app'
     compileSdk 35
     defaultConfig {
-        applicationId 'lv.ssmonitor.pomogator2'
+        // Separate package so this build installs alongside the existing app.
+        applicationId 'lv.ssmonitor.pomogator2.parallel'
         minSdk 26
         // Keep targetSdk at 34: Android 15 applies a six-hour cap to dataSync
         // foreground services only when the app targets API 35 or higher.
